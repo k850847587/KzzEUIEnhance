@@ -1,0 +1,35 @@
+## Interface: 16001
+## Title: KZZ Ellesmere 增强
+## Title-zhCN: KZZ Ellesmere 增强
+## Notes-zhCN: 聊天、Roll 点详情、装备展示、专业冷却提醒与宏编辑增强。
+## Author: KZZ
+## Version: 1.0.23
+## Dependencies: EllesmereUI
+## OptionalDeps: EllesmereUIDataBars, KzzToolbox
+## SavedVariables: KzzEUIEnhanceDB
+## Group: EllesmereUI
+## IconTexture: Interface\AddOns\KzzEUIEnhance\Media\KzzEUIIcon.tga
+
+Macros.lua
+DataBars.lua
+Core.lua
+Defaults.lua
+Movers.lua
+Chat.lua
+CVars.lua
+LootRollResults.lua
+LootRoll.lua
+Shortcuts.lua
+ButtonGlow.lua
+CharacterStats.lua
+ExperienceBuffs.lua
+GatheringTracking.lua
+CharacterPanel.lua
+CharacterTabs.lua
+EquipmentData.lua
+EquipmentInfo.lua
+EquipmentPanel.lua
+Controls.lua
+Shout.lua
+Integration.lua
+Options.lua
