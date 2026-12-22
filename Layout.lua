@@ -59,25 +59,35 @@ local chat,chatDef,placeChat=anchor("ChatBar",L["聊天快捷条"],chatDefault,f
     return not (K.Chat.bar and K.Chat.bar:IsShown())
 end,710,function() return chatLeft, chatRight, 0, 0 end)
 
-local chatMover, chatMoverDirty, watchingChatMover
-local function refreshChatMover()
+local watchedElements = { [chatDef.key] = chatDef }
+local movers, pendingSync = {}, {}
+local watchingMovers
+local function refreshMover(def)
     if not E._unlockActive or InCombatLockdown() then return end
-    if chatMover then
-        chatMoverDirty = chatMover._dragging
-        if not chatMoverDirty then chatMover:Sync() end
-    elseif not chatDef.isHidden() then
-        E:RegisterUnlockElements({chatDef}, addon)
+    local mover = movers[def.key]
+    if mover then
+        pendingSync[def.key] = mover._dragging
+        if not mover._dragging then mover:Sync() end
+    elseif not def.isHidden() then
+        E:RegisterUnlockElements({def}, addon)
     end
 end
 
-local function watchChatMover()
-    if watchingChatMover or not E._unlockAttachMover then return end
-    watchingChatMover = true
+local function queueMoverRefresh(def)
+    if E._unlockActive then
+        K:After(def.key .. "-mover", 0, function() refreshMover(def) end)
+    end
+end
+
+local function watchMovers()
+    if watchingMovers or not E._unlockAttachMover then return end
+    watchingMovers = true
     hooksecurefunc(E, "_unlockAttachMover", function(mover, _, key)
-        if key ~= chatDef.key or mover == chatMover then return end
-        chatMover = mover
+        local def = watchedElements[key]
+        if not def or mover == movers[key] then return end
+        movers[key] = mover
         mover:HookScript("OnDragStop", function()
-            if chatMoverDirty then refreshChatMover() end
+            if pendingSync[key] then refreshMover(def) end
         end)
     end)
 end
@@ -142,7 +152,7 @@ local function syncChat()
             K.Chat.whisperButton.text:SetText("W")
             sharedTip(K.Chat.whisperButton,L["密语记录"])
         end
-        sharedTip(K.Chat.toolboxButton,"KZZ Toolbox")
+        sharedTip(K.Chat.toolboxButton,L["KZZ 工具箱"])
         for _,b in ipairs(K.Chat.buttons) do
             if b.channel then
                 b.text:SetText(L[b.channel.label])
@@ -180,15 +190,10 @@ local function syncChat()
     if shown ~= chatShown or width ~= chat:GetWidth() or height ~= chat:GetHeight() then
         chatShown = shown
         chat:SetSize(width, height)
-        if E._unlockActive then K:After("eui-chat-mover", 0, refreshChatMover) end
+        queueMoverRefresh(chatDef)
     end
 end
 hooksecurefunc(K.Chat,"RefreshBar",syncChat)
-for _, event in ipairs({"DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED"}) do
-    K:On(event, chat, function()
-        if E._unlockActive then K:After("eui-chat-mover", 0, refreshChatMover) end
-    end)
-end
 
 local function defaultProfession()
     local old=K.db and K.db.experience.icons
@@ -265,43 +270,78 @@ for _, event in ipairs({"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"}) do
         end
     end)
 end
-local rollDef = E.MakeUnlockElement({
-    key = "KzzEUI_RollResults", label = L["掷骰结果"], group = A.title, order = 712,
-    noResize = true, noAnchorTo = true, noAnchorTarget = true, noInitHook = true,
-    getFrame = function() return results.frame end,
-    getSize = function()
-        if results.frame then return results.frame:GetSize() end
-        return K.Clamp(K.db.lootRoll.width, 250, 500), 0
-    end,
-    loadPos = function()
-        local pos = K.db and K.db.lootRollResults
-        if pos then return { point = pos.point, relPoint = pos.relative, x = pos.x, y = pos.y } end
-    end,
-    savePos = function(_, point, relative, x, y, sourcePoint)
-        if not point then return end
-        local pos = K.db.lootRollResults
-        -- EUI reports the preview's center on save. Store its top left so the
-        -- live window starts there when it has fewer rows than the preview.
-        if sourcePoint and E._unlockActive and point == "CENTER" and relative == "CENTER" and results.frame then
-            local w, h = results.frame:GetSize()
-            point, x, y = "TOPLEFT", x - w / 2, y + h / 2
-        end
-        pos.point, pos.relative, pos.x, pos.y = point, relative or point, x, y
-        if not E._unlockActive then results:Position() end
-    end,
-    applyPos = function() results:Position() end,
-    clearPos = function() results:ResetPosition() end,
+local function savedElement(owner, dbKey, key, label, order, opts)
+    return E.MakeUnlockElement({
+        key = key, label = label, group = A.title, order = order,
+        noResize = true, noAnchorTo = true, noAnchorTarget = true, noInitHook = true,
+        getFrame = function() return owner.frame end,
+        getSize = function()
+            if owner.frame then
+                local w, h = owner.frame:GetSize()
+                if opts.insets then
+                    local left, right = opts.insets()
+                    w = w - (left or 0) - (right or 0)
+                end
+                return w, h
+            end
+            return opts.fallbackWidth and opts.fallbackWidth() or 0, 0
+        end,
+        getInsets = opts.insets,
+        isHidden = opts.isHidden,
+        loadPos = function()
+            local pos = K.db and K.db[dbKey]
+            if pos then return { point = pos.point, relPoint = pos.relative, x = pos.x, y = pos.y } end
+        end,
+        savePos = function(_, point, relative, x, y, sourcePoint)
+            if not point then return end
+            local pos = K.db[dbKey]
+            -- Keep the roll window's top left fixed when real results use fewer rows.
+            if opts.keepTopLeft and sourcePoint and E._unlockActive and point == "CENTER" and relative == "CENTER" and owner.frame then
+                local w, h = owner.frame:GetSize()
+                point, x, y = "TOPLEFT", x - w / 2, y + h / 2
+            end
+            pos.point, pos.relative, pos.x, pos.y = point, relative or point, x, y
+            if not E._unlockActive then owner:Position() end
+        end,
+        applyPos = function() owner:Position() end,
+        clearPos = function() owner:ResetPosition() end,
+    })
+end
+
+local rollDef = savedElement(results, "lootRollResults", "KzzEUI_RollResults", L["掷骰结果"], 712, {
+    keepTopLeft = true,
+    fallbackWidth = function() return K.Clamp(K.db.lootRoll.width, 250, 500) end,
 })
+local shortcuts = K.Shortcuts
+local shortcutsDef = savedElement(shortcuts, "shortcuts", "KzzEUI_Shortcuts", L["快捷按钮"], 713, {
+    isHidden = function() return not (shortcuts.frame and shortcuts.frame:IsShown() and (shortcuts.visibleWidth or 0) > 0) end,
+    insets = function()
+        if shortcuts.frame and shortcuts.visibleWidth then
+            return 0, shortcuts.frame:GetWidth() - shortcuts.visibleWidth, 0, 0
+        end
+    end,
+})
+watchedElements[shortcutsDef.key] = shortcutsDef
+hooksecurefunc(shortcuts, "Apply", function() queueMoverRefresh(shortcutsDef) end)
+
+for _, event in ipairs({"DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED"}) do
+    K:On(event, chat, function()
+        queueMoverRefresh(chatDef)
+        queueMoverRefresh(shortcutsDef)
+    end)
+end
 
 K:On("PLAYER_LOGIN",A,function()
     syncChat()
     placeChat();placeProfession();A.DrawProfession()
-    E:RegisterUnlockElements({chatDef,profDef,rollDef},addon)
+    E:RegisterUnlockElements({chatDef,profDef,rollDef,shortcutsDef},addon)
     E:RegisterUnlockModeListener(addon,function(active)
         editing=active
-        if active then watchChatMover() else placeChat();placeProfession() end
+        if active then watchMovers() else placeChat();placeProfession() end
         A.DrawProfession()
         results.unlockEditing = active
         results:Apply()
+        shortcuts.unlockEditing = active
+        shortcuts:Apply()
     end)
 end)

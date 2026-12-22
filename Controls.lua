@@ -5,68 +5,97 @@ local K=A.engine
 local U={}
 if not A.shared then K.UI=U end
 A.controls=U
-local background={bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1}
-local function panel(frame,r,g,b,a)
-    frame:SetBackdrop(background)
-    frame:SetBackdropColor(r or .035,g or .037,b or .048,a or .98)
-    frame:SetBackdropBorderColor(.09,.11,.14,1)
-end
-local function font(parent,size,color)
-    local label=parent:CreateFontString(nil,"OVERLAY","GameFontNormal")
-    local path=GameFontNormal:GetFont()
-    label:SetFont(path,size or 15,"")
-    label:SetTextColor(unpack(color or {.94,.95,.97}))
-    label:SetJustifyH("LEFT")
-    return label
-end
-local function paint(b)
-    local active=b.selected
-    local opacity=b.backgroundAlpha or 1
-    if active then b:SetBackdropColor(.075,.17,.23,opacity);b:SetBackdropBorderColor(.18,.47,.6,opacity)
-    elseif b.hovered then b:SetBackdropColor(.09,.14,.19,opacity);b:SetBackdropBorderColor(.22,.36,.44,opacity)
-    else b:SetBackdropColor(.055,.073,.095,opacity);b:SetBackdropBorderColor(.13,.18,.23,opacity) end
-    if b.indicator then b.indicator:SetShown(active and true or false);b.indicator:SetAlpha(opacity) end
-end
-local function button(parent,text,width,callback)
-    local b=CreateFrame("Button",nil,parent,"BackdropTemplate")
-    b:EnableMouse(true)
-    b:SetSize(width or 130,30);panel(b,.085,.105,.135,1)
-    b.label=font(b,14);b.label:SetPoint("CENTER");b.label:SetText(text)
-    b.indicator=b:CreateTexture(nil,"OVERLAY");b.indicator:SetColorTexture(.38,.77,1,1)
-    b.indicator:SetPoint("BOTTOMLEFT",1,1);b.indicator:SetPoint("BOTTOMRIGHT",-1,1);b.indicator:SetHeight(2);b.indicator:Hide()
-    b:SetScript("OnEnter",function() b.hovered=true;paint(b) end)
-    b:SetScript("OnLeave",function() b.hovered=false;paint(b) end)
-    b:SetScript("OnClick",callback)
-    b:EnableMouseWheel(false);paint(b)
-    return b
-end
-local function checkbox(parent,text,get,set,width)
-    local b=CreateFrame("CheckButton",nil,parent,"BackdropTemplate")
-    b:EnableMouse(true)
-    b:SetSize(20,20);panel(b,.035,.052,.067,1)
-    b.mark=b:CreateTexture(nil,"OVERLAY");b.mark:SetColorTexture(.38,.77,1,1)
-    b.mark:SetPoint("TOPLEFT",5,-5);b.mark:SetPoint("BOTTOMRIGHT",-5,5)
-    b.label=font(b,14);b.label:SetPoint("LEFT",b,"RIGHT",8,0)
-    b.label:SetWidth(width or 260)
-    b:SetHitRectInsets(0,-(width or 260),0,0)
-    b.refresh=function()
-        b.sync=true;b:SetChecked(get() and true or false);b.mark:SetShown(b:GetChecked());b.sync=false
-    end
-    b:SetScript("OnClick",function()
-        if not b.sync then b.mark:SetShown(b:GetChecked());set(b:GetChecked() and true or false) end
-    end)
-    b:SetScript("OnEnter",function() b:SetBackdropBorderColor(.3,.65,.8,1) end)
-    b:SetScript("OnLeave",function() b:SetBackdropBorderColor(.13,.18,.23,1) end)
-    b:EnableMouseWheel(false)
-    b.label:SetText(text);b.refresh()
-    return b
-end
-U.widgets = { panel = panel, font = font, button = button, checkbox = checkbox, paint = paint }
 
 local E = EllesmereUI
 
+local function useAccent(paint)
+    E.RegAccent({ type = "callback", fn = paint })
+    paint(E.GetAccentColor())
+end
+
+function A.StylePopup(frame, title)
+    local dark = E.DARK_BG
+    local background = E.SolidTex(frame, "BACKGROUND", dark.r, dark.g, dark.b, 0.98)
+    background:SetAllPoints()
+    local border = E.MakeRoundedBorder(frame, 1, 1, 1, 0.45, background)
+    useAccent(function(r, g, b)
+        title:SetTextColor(r, g, b)
+        border:SetColor(r, g, b, 0.58)
+    end)
+end
+
+function A.PopupButton(parent, text, width, height, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(width, height)
+    local base = E.WB_COLOURS
+    local colors = K.Copy(base)
+    local bg, border = E.MakeStyledButton(button, text, 14, colors, onClick)
+
+    local hovered
+    local function paint(r, g, b)
+        local selected = button.selected
+        colors[1], colors[2], colors[3], colors[4] = unpack(base, 1, 4)
+        if selected then colors[1], colors[2], colors[3], colors[4] = r, g, b, 0.18 end
+        colors[5], colors[6], colors[7], colors[8] = r, g, b, 0.25
+        colors[9], colors[10], colors[11], colors[12] = r, g, b, selected and 0.9 or 0.42
+        colors[13], colors[14], colors[15], colors[16] = r, g, b, 1
+        local bgIndex, borderIndex = 1, 9
+        if hovered then bgIndex, borderIndex = 5, 13 end
+        bg:SetColorTexture(unpack(colors, bgIndex, bgIndex + 3))
+        border:SetColor(unpack(colors, borderIndex, borderIndex + 3))
+    end
+
+    function button:RefreshStyle() paint(E.GetAccentColor()) end
+    button:HookScript("OnEnter", function() hovered = true end)
+    button:HookScript("OnLeave", function() hovered = false end)
+    button:HookScript("OnHide", function() hovered = false; button:RefreshStyle() end)
+    useAccent(paint)
+    return button
+end
+
+function A.PopupCheckbox(parent, text, width, getValue, setValue)
+    local button = CreateFrame("CheckButton", nil, parent)
+    button:SetSize(20, 20)
+    button:EnableMouse(true)
+    button:SetHitRectInsets(0, -width, 0, 0)
+    local bg = E.SolidTex(button, "BACKGROUND", E.SL_INPUT_R, E.SL_INPUT_G, E.SL_INPUT_B, 0.7)
+    bg:SetAllPoints()
+    local border = E.MakeRoundedBorder(button, 1, 1, 1, 0.4, bg)
+    local mark = button:CreateTexture(nil, "OVERLAY")
+    mark:SetPoint("TOPLEFT", 5, -5)
+    mark:SetPoint("BOTTOMRIGHT", -5, 5)
+    local label = E.MakeFont(button, 14)
+    label:SetPoint("LEFT", button, "RIGHT", 8, 0)
+    label:SetWidth(width - 8)
+    label:SetWordWrap(false)
+    label:SetJustifyH("LEFT")
+    label:SetText(text)
+    button.label = label
+
+    local hovered
+    local function paint(r, g, b)
+        local checked = button:GetChecked()
+        mark:SetColorTexture(r, g, b, 0.95)
+        mark:SetShown(checked)
+        border:SetColor(r, g, b, (checked or hovered) and 0.95 or 0.42)
+    end
+    function button:Refresh()
+        button:SetChecked(getValue() == true)
+        paint(E.GetAccentColor())
+    end
+    button:SetScript("OnClick", function()
+        setValue(button:GetChecked() == true)
+        button:Refresh()
+    end)
+    button:SetScript("OnEnter", function() hovered = true; paint(E.GetAccentColor()) end)
+    button:SetScript("OnLeave", function() hovered = false; paint(E.GetAccentColor()) end)
+    button:Refresh()
+    useAccent(paint)
+    return button
+end
+
 -- The settings log and the shout editor use the same field style as an EUI value box.
-function A.StyleInput(box, viewport)
+function A.StyleInput(box, viewport, accentFocus)
     if box.kzzEUIInput then return end
     box.kzzEUIInput = true
     if box.SetBackdrop then box:SetBackdrop(nil) end
@@ -74,14 +103,18 @@ function A.StyleInput(box, viewport)
     local bg = E.SolidTex(field, "BACKGROUND", E.SL_INPUT_R, E.SL_INPUT_G, E.SL_INPUT_B,
         math.min(1, E.SL_INPUT_A + E.MW_INPUT_ALPHA_BOOST))
     bg:SetAllPoints()
-    E.MakeRoundedBorder(field, E.BORDER_R, E.BORDER_G, E.BORDER_B, E.SL_INPUT_BRD_A, bg)
+    local border = E.MakeRoundedBorder(field, E.BORDER_R, E.BORDER_G, E.BORDER_B, E.SL_INPUT_BRD_A, bg)
     box:SetFont(E.EXPRESSWAY, 13, "")
-    local function dim()
-        box:SetTextColor(E.TEXT_DIM_R, E.TEXT_DIM_G, E.TEXT_DIM_B, E.TEXT_DIM_A)
+    local function paint(r, g, b)
+        local focused = box:HasFocus()
+        if focused then box:SetTextColor(1, 1, 1, 1)
+        else box:SetTextColor(E.TEXT_DIM_R, E.TEXT_DIM_G, E.TEXT_DIM_B, E.TEXT_DIM_A) end
+        if accentFocus then border:SetColor(r, g, b, focused and 0.95 or 0.4) end
     end
-    dim()
-    box:HookScript("OnEditFocusGained", function() box:SetTextColor(1, 1, 1, 1) end)
-    box:HookScript("OnEditFocusLost", dim)
+    local function refresh() paint(E.GetAccentColor()) end
+    box:HookScript("OnEditFocusGained", refresh)
+    box:HookScript("OnEditFocusLost", refresh)
+    if accentFocus then useAccent(paint) else refresh() end
 end
 
 local function row(parent, y, left, right)
@@ -261,9 +294,38 @@ function U:BuildCharacterPanel(parent, y)
 end
 
 function U:BuildUnknownEnchants(parent, y)
-    if not K.EquipmentInfo then return note(parent, y, L["请完整退出游戏后重新进入，再打开此页面。"]) end
+    local info = K.EquipmentInfo
+    if not info then return note(parent, y, L["请完整退出游戏后重新进入，再打开此页面。"]) end
     y = note(parent, y, L["未收录的附魔使用齿轮图标，保留实际效果和 ID。下方记录可选中复制。"])
+    local draft, message = "", L["按「ID | 部位 | 效果」输入。"]
+    local input, refresh, addedID
+    local controls
+    y, controls = row(parent, y, {
+        type = "input", text = L["附魔记录"], inputStyle = "popup", inputWidth = 260,
+        placeholder = L["ID | 部位 | 效果"], noCapture = true,
+        getValue = function() return draft end,
+        setValue = function(value) draft = value end,
+    }, {
+        type = "button", text = L["添加"], width = 105,
+        onClick = function()
+            draft = input:GetText()
+            local added, result = info:AddUnknown(draft)
+            if added then
+                input:ClearFocus()
+                draft = ""
+                input:SetText("")
+                message = L["已添加附魔 ID "] .. result
+                addedID = result
+                refresh(true)
+            else
+                message = result
+            end
+            E:RefreshPage()
+        end,
+    })
+    y = note(parent, y, function() return message end)
     if E.IsSearchPrebuild() then return y - 152 end
+    input = controls._leftRegion._control
 
     local scroll = CreateFrame("ScrollFrame", nil, parent)
     local width = parent:GetWidth() - 2 * (E.CONTENT_PAD + 20)
@@ -288,18 +350,20 @@ function U:BuildUnknownEnchants(parent, y)
         end
     end)
 
-    local function refresh()
+    refresh = function(showAdded)
+        if showAdded and box:HasFocus() then box:ClearFocus() end
         if box:HasFocus() then return end
-        local value = K.EquipmentInfo:UnknownText()
+        local value = info:UnknownText(addedID)
         if box.recordText == value then return end
         box.recordText = value
         box:SetText(value)
         local lineHeight = box.GetLineHeight and box:GetLineHeight() or 18
         box:SetHeight(math.max(140, box:GetNumLines() * lineHeight + 14))
         scroll:UpdateScrollChildRect()
-        scrollTo(scroll:GetVerticalScroll())
+        scrollTo(showAdded and 0 or scroll:GetVerticalScroll())
     end
     refresh()
+    box:HookScript("OnEditFocusLost", function() refresh() end)
     E.RegisterWidgetRefresh(refresh)
     return y - 152
 end
@@ -314,9 +378,7 @@ function U:BuildShortcuts(parent, y)
     y = row(parent, y,
         slider(L["按钮字号"], db, "fontSize", 10, 24, apply),
         slider(L["按钮间隔"], db, "spacing", 0, 60, apply))
-    local _, height = E.Widgets:WideButton(parent, L["重置快捷按钮位置"], y,
-        function() K.Shortcuts:ResetPosition() end, 160)
-    return note(parent, y - height,
+    return note(parent, y,
         L["集结号左键优先打开荔枝组队，其次打开集合石。右键打开官方队伍查找器。副本手册左键打开手册，右键开关 Polestar。"])
 end
 
@@ -328,10 +390,9 @@ function U:BuildLootRoll(parent, y)
     y = row(parent, y,
         slider(L["结果停留时间（秒）"], db, "resultDuration", 1, 15),
         slider(L["窗口宽度"], db, "width", 250, 500, apply))
-    y = row(parent, y,
+    return row(parent, y,
         slider(L["文字大小"], db, "fontSize", 12, 18, apply),
         slider(L["背景透明度（%）"], db, "backgroundTransparency", 0, 100, apply))
-    return note(parent, y, L["通过 EUI 解锁模式移动掷骰结果窗口。"])
 end
 
 function U:BuildLatency(parent, y)
@@ -406,18 +467,16 @@ function U:BuildEaseOptions(parent, y)
             setValue = function(on) K.CVars:Set(key, on and "1" or "0") end,
         }
     end
-    return row(parent, y, cvar("lootUnderMouse", L["拾取窗口跟随鼠标"]),
+    y = row(parent, y, cvar("lootUnderMouse", L["拾取窗口跟随鼠标"]),
         cvar("instantQuestText", L["任务文本立即显示"]))
-end
-
-function U:BuildProfiler(parent, y)
     local game = K.GameSettings
     local db = game:Profile()
     y = row(parent, y,
         toggle(L["关闭插件性能分析"], db, "disableAddonProfiler", function()
             if db.disableAddonProfiler then game:DisableProfiler() end
         end, L["登录时尝试关闭。战斗中推迟到脱战，取消勾选不会重新开启分析。"]),
-        toggle(L["关闭时提示"], db, "notifyAddonProfiler"))
+        toggle(L["关闭时提示"], db, "notifyAddonProfiler", nil,
+            L["确认插件性能分析处于关闭状态后，在默认聊天窗口显示提示。"]))
     if not game:Enabled() then y = note(parent, y, L["请先在工具箱中启用游戏设置。"]) end
     return y
 end

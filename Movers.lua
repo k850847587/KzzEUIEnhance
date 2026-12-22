@@ -3,7 +3,6 @@ local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
 local M={controllers={},definitions={
-    {key="shortcuts",module="Shortcuts",title=L["快捷按钮"]},
     {key="reminderIcons",module="ExperienceBuffs",title=L["Buff 提醒图标"],section="icons"},
     {key="experienceBars",module="ExperienceBuffs",title=L["经验 Buff 进度条"],section="bars"},
 }}

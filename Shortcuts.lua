@@ -1,6 +1,6 @@
 local L=select(2,...).L
 local _,A=...
-if not A.engine or (A.shared and GetLocale()~="enUS") then return end
+if not A.engine then return end
 local K=A.engine
 local Q=K.Shortcuts or {buttons={}}
 local lycheeName="LycheeGroupForever"
@@ -72,9 +72,12 @@ function Q:Polestar()
 end
 function Q:Create()
     if self.frame then return end
-    local f=CreateFrame("Frame","KzzEUIEnhanceShortcuts",UIParent)
+    local frameName = A.shared and "KzzToolboxShortcuts" or "KzzEUIEnhanceShortcuts"
+    local f=CreateFrame("Frame",frameName,UIParent)
     self.frame=f;f:SetFrameStrata("MEDIUM");f:Hide()
-    self.drag=K.Movers:Create("shortcuts",f,self,"KzzEUIEnhanceShortcutsMover")
+    f:SetClampedToScreen(true)
+    if A.shared then self.drag=K.Movers:Create("shortcuts",f,self,"KzzToolboxShortcutsMover") end
+    self:Position()
     local entries={
         {key="meeting",title=L["集结号"],icon="Interface\\AddOns\\KzzEUIEnhance\\Media\\ShortcutMeeting"},
         {key="journal",title=L["副本手册"],icon="Interface\\AddOns\\KzzEUIEnhance\\Media\\ShortcutJournal"},
@@ -107,12 +110,23 @@ function Q:Create()
         end)
     end
 end
+function Q:Position()
+    if not self.frame then return end
+    if self.drag then
+        self.drag:Position()
+    else
+        local db=K.db.shortcuts
+        self.frame:ClearAllPoints()
+        self.frame:SetPoint(db.point or "TOP", UIParent, db.relative or "TOP", K.Number(db.x,0), K.Number(db.y,0))
+    end
+end
 function Q:Apply()
     if self.drag then self.drag:Finish() end
     local db=K.db.shortcuts
-    local editing=K.Movers:IsEditing()
+    local editing=A.shared and not self.unlockEditing and K.Movers:IsEditing()
     if not db.enabled and not editing then
-        if self.drag then self.drag:Update(false);self.frame:Hide() end
+        if self.drag then self.drag:Update(false) end
+        if self.frame then self.frame:Hide() end
         return
     end
     self:Create()
@@ -136,13 +150,17 @@ function Q:Apply()
     end
     local width,height=x-spacing,size+12
     self.frame:SetSize(math.max(80,width),height)
-    self.drag:Position();self.frame:SetShown(x>0 or editing)
-    local bounds=x>0 and {left=0,right=width,top=(height-contentHeight)/2,bottom=(height+contentHeight)/2} or {}
-    self.drag:Update(editing,bounds)
+    self.visibleWidth=math.max(0,width)
+    if not self.unlockEditing then self:Position() end
+    self.frame:SetShown(x>0 or editing)
+    if self.drag then
+        local bounds=x>0 and {left=0,right=width,top=(height-contentHeight)/2,bottom=(height+contentHeight)/2} or {}
+        self.drag:Update(editing,bounds)
+    end
 end
 function Q:ResetPosition()
     for _,key in ipairs({"point","relative","x","y"}) do K.db.shortcuts[key]=K.defaults.shortcuts[key] end
-    self:Apply()
+    if self.unlockEditing then self:Position() else self:Apply() end
 end
 -- The Toolbox instance already owns the event subscriptions.
 if A.shared then return end

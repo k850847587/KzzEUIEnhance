@@ -338,7 +338,7 @@ local function barAction(parent,label,title,click,rightClick)
         GameTooltip:SetOwner(owner,"ANCHOR_TOP");GameTooltip:SetText(title)
         if rightClick then
             GameTooltip:AddLine(L["左键：|cffe96373打本工具箱|r"],1,1,1)
-            GameTooltip:AddLine(L["右键：|cff57c3ed工具箱|r"],1,1,1)
+            GameTooltip:AddLine(L["右键：|cff57c3ed增强设置|r"],1,1,1)
         end
         GameTooltip:Show()
     end)
@@ -347,6 +347,18 @@ local function barAction(parent,label,title,click,rightClick)
 end
 local function rollDice()
     A.OpenRolls()
+end
+local function openToolbox(_, mouse)
+    if mouse == "RightButton" then
+        if SlashCmdList.KZZEUIENHANCE then SlashCmdList.KZZEUIENHANCE() end
+        return
+    end
+    local raid = _G.KzzRaidToolbox
+    if raid and type(raid.Open) == "function" then
+        raid:Open()
+    else
+        K:Print(L["请在插件列表启用 KZZ 打本工具箱。"])
+    end
 end
 function C:RefreshBar()
     if InCombatLockdown() then self.barPending=true;return end
@@ -419,6 +431,11 @@ function C:RefreshBar()
         K.Shout:ApplyButtonFont(reference,path,size)
         append(b,math.max(width*2,b.text:GetStringWidth()+6))
     end
+    if not self.toolboxButton then
+        self.toolboxButton=barAction(self.bar,"K",L["KZZ 工具箱"],openToolbox,true)
+    end
+    self.toolboxButton.text:SetFont(path,size,"THICKOUTLINE")
+    append(self.toolboxButton,width)
     self.bar:SetSize(nextX-spacing+6,math.max(24,size+8))
     self.bar:Show()
 end

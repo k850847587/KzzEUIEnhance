@@ -1,14 +1,14 @@
 local L=select(2,...).L
 local _,A=...
-if not A.engine or (A.shared and GetLocale()~="enUS") then return end
+if not A.engine then return end
 local K=A.engine
 local S=K.Shout or {}
 K.Shout=S
-local T=A.controls.widgets
+local E=EllesmereUI
 local windowHeight=174
 local choices={
     {key="GENERAL",name=L["综合"]},{key="TRADE",name=L["交易"]},
-    {key="LFG",name=L["寻求组队"]},{key="WORLD",name="大脚世界频道"},
+    {key="LFG",name=L["寻求组队"]},{key="WORLD",name=L["大脚世界频道"]},
 }
 
 -- Reuse the chat bar's named channel resolution; never persist channel numbers.
@@ -102,13 +102,13 @@ function S:RefreshChannels()
         local row=self.rows[index]
         row.label:SetText(entry.channelName or entry.name)
         row.label:SetTextColor(unpack(entry.available and {.94,.95,.97} or {.52,.57,.63}))
-        row.refresh()
+        row:Refresh()
     end
 end
 function S:SetSettings(shown)
     self.settings:SetShown(shown)
     self.window:SetHeight(windowHeight+(shown and (16+#choices*28) or 0))
-    self.settingsButton.selected=shown and true or false;T.paint(self.settingsButton)
+    self.settingsButton.selected=shown and true or false;self.settingsButton:RefreshStyle()
     if shown then self:RefreshChannels() end
 end
 function S:Save()
@@ -120,29 +120,30 @@ function S:Save()
 end
 function S:CreateWindow()
     if self.window then return end
-    local f=CreateFrame("Frame","KzzToolboxShoutWindow",UIParent,"BackdropTemplate");self.window=f
+    local f=CreateFrame("Frame","KzzToolboxShoutWindow",UIParent);self.window=f
     f:Hide();f:SetSize(380,windowHeight);f:SetFrameStrata("DIALOG");f:SetToplevel(true)
-    f:SetClampedToScreen(true);f:EnableMouse(true);T.panel(f)
-    local title=T.font(f,16,{.38,.77,1});title:SetPoint("TOPLEFT",12,-12);title:SetText(L["喊话"])
-    local close=T.button(f,"×",24,function() f:Hide() end);close:SetHeight(24);close:SetPoint("TOPRIGHT",-8,-8)
-    local label=T.font(f,14);label:SetPoint("TOPLEFT",12,-42);label:SetText(L["喊话内容"])
+    f:SetClampedToScreen(true);f:EnableMouse(true)
+    local title=E.MakeFont(f,16);title:SetPoint("TOPLEFT",12,-12);title:SetText(L["喊话"])
+    A.StylePopup(f,title)
+    local close=A.PopupButton(f,"×",26,24,function() f:Hide() end);close:SetPoint("TOPRIGHT",-8,-8)
+    local label=E.MakeFont(f,14);label:SetPoint("TOPLEFT",12,-42);label:SetText(L["喊话内容"])
     local edit=CreateFrame("EditBox",nil,f);self.edit=edit
-    edit:SetSize(356,32);edit:SetPoint("TOPLEFT",12,-64);A.StyleInput(edit)
+    edit:SetSize(356,32);edit:SetPoint("TOPLEFT",12,-64);A.StyleInput(edit,nil,true)
     edit:SetAutoFocus(false);edit:SetTextInsets(8,8,4,4)
     edit:SetScript("OnEnterPressed",function() S:Save() end)
     edit:SetScript("OnEscapePressed",function() f:Hide() end)
     edit:SetScript("OnTextChanged",function() S.status:SetText("") end)
-    self.status=T.font(f,12,{1,.67,.18});self.status:SetPoint("TOPLEFT",12,-102);self.status:SetSize(356,26)
-    self.settingsButton=T.button(f,L["设置"],72,function() S:SetSettings(not S.settings:IsShown()) end)
+    self.status=E.MakeFont(f,12,nil,1,.67,.18);self.status:SetPoint("TOPLEFT",12,-102);self.status:SetSize(356,26)
+    self.status:SetJustifyH("LEFT")
+    self.settingsButton=A.PopupButton(f,L["设置"],88,30,function() S:SetSettings(not S.settings:IsShown()) end)
     self.settingsButton:SetPoint("BOTTOMLEFT",12,12)
-    self.saveButton=T.button(f,L["保存"],72,function() S:Save() end);self.saveButton:SetPoint("BOTTOMRIGHT",-12,12)
+    self.saveButton=A.PopupButton(f,L["保存"],88,30,function() S:Save() end);self.saveButton:SetPoint("BOTTOMRIGHT",-12,12)
     local settings=CreateFrame("Frame",nil,f);self.settings=settings
     settings:SetPoint("TOPLEFT",12,-138);settings:SetSize(350,#choices*28);settings:Hide();self.rows={}
     for index,choice in ipairs(choices) do
         local key=choice.key
-        local row=T.checkbox(settings,choice.name,function() return K.db.shout.channels[key]==true end,
-            function(value) K.db.shout.channels[key]=value end,310,true)
-        row.label:SetWordWrap(false)
+        local row=A.PopupCheckbox(settings,choice.name,310,function() return K.db.shout.channels[key]==true end,
+            function(value) K.db.shout.channels[key]=value end)
         row:SetPoint("TOPLEFT",0,-(index-1)*28);self.rows[index]=row
     end
     f:SetScript("OnShow",function() f:RegisterEvent("GLOBAL_MOUSE_DOWN") end)

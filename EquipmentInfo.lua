@@ -1,7 +1,7 @@
 local L=select(2,...).L
 -- Equipment adapter. Inventory links, not normalized item links, own enchants.
 local _,A=...
-if not A.engine or (A.shared and GetLocale()~="enUS") then return end
+if not A.engine then return end
 local K=A.engine
 local D=K.EquipmentInfo or {}
 K.EquipmentInfo=D
@@ -104,9 +104,9 @@ function D:Enchant(record)
         name=info and text(info.name),effect=record.effect}
     if result.state=="unknown" then
         local records=K.db.equipmentPanel.unknown
-        local old=records[id]
+        local old=tableValue(records[id])
         local effect=record.effect or L["未读取到附魔说明"]
-        if not old or old.effect~=effect or old.slot~=record.slotName then
+        if not old or (not old.manual and (old.effect~=effect or old.slot~=record.slotName)) then
             records[id]={effect=effect,slot=record.slotName};result.recordChanged=true
         end
     end
@@ -211,16 +211,41 @@ function D:Source(id)
     local value=self.sources and text(self.sources[id])
     return value and value:gsub("|"," · ") or nil
 end
-function D:UnknownText()
+function D:AddUnknown(input)
+    input = text(input)
+    if not input or not input:find("%S") then return false, L["请输入附魔记录。"] end
+    local idText, slot, effect
+    if not input:find("%c") then
+        idText, slot, effect = input:gsub("｜", "|"):match("^%s*(%d+)%s*|%s*([^|]-)%s*|%s*([^|]-)%s*$")
+    end
+    local id = number(tonumber(idText))
+    if not id or id < 1 or id > 4294967295 or slot == "" or effect == "" then
+        return false, L["请输入正整数附魔 ID、部位和效果，用竖线分隔。"]
+    end
+    local records = K.db.equipmentPanel.unknown
+    if records[id] ~= nil or records[tostring(id)] ~= nil then
+        return false, L["该附魔 ID 已有记录。"]
+    end
+    records[id] = { effect = effect, slot = slot, manual = true }
+    return true, id
+end
+
+function D:UnknownText(firstID)
     local ids={}
     for id,value in pairs(K.db.equipmentPanel.unknown) do
         if number(id) and type(value)=="table" then ids[#ids+1]=id end
     end
     table.sort(ids)
     local out={}
-    for _,id in ipairs(ids) do
+    local function append(id)
         local value=K.db.equipmentPanel.unknown[id]
-        out[#out+1]=L["附魔 ID "]..id.." · "..(L[text(value.slot) or "装备"]).."\n"..(text(value.effect) or L["说明待读取"])
+        local slot = L[text(value.slot) or "装备"]:gsub("[\r\n]+", " ")
+        local effect = (text(value.effect) or L["说明待读取"]):gsub("[\r\n]+", " ")
+        out[#out+1]=L["附魔 ID "]..id.." · "..slot.." · "..effect
     end
-    return #out==0 and L["暂无未知附魔。"] or table.concat(out,"\n\n")
+    if firstID and type(K.db.equipmentPanel.unknown[firstID]) == "table" then append(firstID) end
+    for _, id in ipairs(ids) do
+        if id ~= firstID then append(id) end
+    end
+    return #out==0 and L["暂无未知附魔。"] or table.concat(out,"\n")
 end
