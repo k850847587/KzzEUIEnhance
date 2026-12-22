@@ -1,13 +1,16 @@
 local L=select(2,...).L
 local _,A=...
-if not A.engine or A.shared then return end
+if not A.engine then return end
 local K=A.engine
-local G={warnings={},inField=false}
+local G=K.GatheringTracking or {}
 K.GatheringTracking=G
+-- Gathering reminders now use the EUI profession container. The shared
+-- Toolbox still owns its event frame and the master switch when installed.
+G.warnings,G.inField,G.reminders={},false,{}
 
 local professions={
-    [186]={key="mining",label=L["采矿"]},
-    [182]={key="herbalism",label=L["草药"]},
+    [186]={key="mining",label=L["寻找矿脉"]},
+    [182]={key="herbalism",label=L["寻找草药"]},
 }
 local trackers={[2580]=186,[2383]=182}
 local scopeEvents={
@@ -15,7 +18,7 @@ local scopeEvents={
     PLAYER_UPDATE_RESTING=true,PLAYER_REGEN_DISABLED=true,PLAYER_REGEN_ENABLED=true,
     PLAYER_DEAD=true,PLAYER_ALIVE=true,PLAYER_UNGHOST=true,
 }
-local trackingEvents={"MINIMAP_UPDATE_TRACKING","SKILL_LINES_CHANGED","SPELLS_CHANGED"}
+local trackingEvents={"MINIMAP_UPDATE_TRACKING","SKILL_LINES_CHANGED","SPELLS_CHANGED","ADDON_RESTRICTION_STATE_CHANGED"}
 
 local function read(fn,...)
     if type(fn)~="function" then return end
@@ -27,7 +30,7 @@ local function readableTable(value)
     return K.Plain(value) and type(value)=="table" and (not canaccesstable or canaccesstable(value))
 end
 
-function K:ProfessionRanks(professions)
+local function professionRanks(_,professions)
     local ranks={}
     local function remember(id,rank)
         id,rank=K.Number(id),K.Number(rank)
@@ -57,6 +60,7 @@ function K:ProfessionRanks(professions)
     end
     return ranks
 end
+K.ProfessionRanks=K.ProfessionRanks or professionRanks
 
 local function canShowOtherReminders()
     if not K:CanConfigure() then return false end
@@ -75,31 +79,43 @@ local function watchScope(frame)
     for event in pairs(scopeEvents) do pcall(frame.RegisterEvent,frame,event) end
 end
 
-local function trackingWarnings(learned)
+local function trackingWarnings(learned,settings)
     local count=K.Number(read(C_Minimap.GetNumTrackingTypes),0)
-    local result={}
+    local found,displayed={},0
     for index=1,count do
         local info=read(C_Minimap.GetTrackingInfo,index)
         if not readableTable(info) or not K.Plain(info.spellID) then return {} end
         local id=trackers[K.Number(info.spellID)]
         if id and learned[id] then
-            if not K.Plain(info.active) or info.active~=false then return {} end
-            local def=professions[id]
+            if found[id] or not K.Plain(info.active) or type(info.active)~="boolean" then return {} end
             local icon=K.Plain(info.texture) and info.texture or nil
-            result[def.key]={label=def.label,icon=icon}
+            found[id]={active=info.active,icon=icon}
+            if info.active then displayed=displayed+1 end
+        end
+    end
+    for id in pairs(learned) do if not found[id] then return {} end end
+    if displayed>1 then G.independentTracking=true end
+    -- Some Forever characters can track only one gathering type at a time.
+    -- Until this client has shown both active, one active type satisfies the reminder.
+    if displayed>0 and not G.independentTracking then return {} end
+    local result={}
+    for id,info in pairs(found) do
+        local def=professions[id]
+        if not info.active and settings[def.key]~=false then
+            result[def.key]={label=def.label,icon=info.icon}
         end
     end
     return result
 end
 
 function G:Refresh()
-    self.warnings,self.inField={},false
-    if K.db.gatheringTracking.enabled and canShowOtherReminders() then
+    self.reminders={}
+    local settings=K.db and K.db.gatheringTracking
+    if settings and settings.enabled and C_Minimap and canShowOtherReminders() then
         local known=K:ProfessionRanks(professions)
-        self.inField=next(known)~=nil
-        if self.inField then self.warnings=trackingWarnings(known) end
+        if next(known) then self.reminders=trackingWarnings(known,settings) end
     end
-    K.ExperienceBuffs:UpdateIcons()
+    if A.DrawProfession then A.DrawProfession() end
 end
 
 function G:Apply()
@@ -114,8 +130,8 @@ function G:Apply()
     end
     if self.control then self.control:UnregisterAllEvents() end
     if not enabled then
-        self.warnings,self.inField={},false
-        K.ExperienceBuffs:UpdateIcons()
+        self.reminders={}
+        if A.DrawProfession then A.DrawProfession() end
         return
     end
     if K:CanConfigure() then
@@ -126,9 +142,20 @@ function G:Apply()
     end
     self:Refresh()
 end
-
-
-
+if A.shared then
+    K:On("PLAYER_LOGIN",G,function()
+        local saved=KzzEUIEnhanceDB and KzzEUIEnhanceDB.gatheringTracking
+        local settings=K.db.gatheringTracking
+        if type(saved)=="table" then
+            for _,key in ipairs({"mining","herbalism"}) do
+                if settings[key]==nil then settings[key]=saved[key] end
+            end
+        end
+        G:Apply()
+    end)
+    return
+end
+K:RegisterModule("GatheringTracking",nil,function() G:Apply() end)
 local P={warnings={}}
 K.ProfessionCooldowns=P
 

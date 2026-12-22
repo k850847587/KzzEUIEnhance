@@ -484,12 +484,81 @@ end
 function U:BuildCooldowns(parent, y)
     local db = K.db.professionCooldowns
     local function apply() K.ProfessionCooldowns:Apply() end
-    return row(parent, y,
+    y = row(parent, y,
         toggle(L["转化奥金"], db, "arcanite", apply, L["炼金达到 275 且已学配方时提醒。"]),
         toggle(L["筛盐器"], db, "saltShaker", apply, L["制皮达到 250 时提醒，背包缺少筛盐器时标记缺。"]))
+    local tracking = K.db.gatheringTracking
+    local function update() K.GatheringTracking:Apply() end
+    y = row(parent, y, toggle(L["采集追踪提醒"], tracking, "enabled", function()
+        update()
+        E:RefreshPage()
+    end, L["已学对应专业且确认未开启追踪时提示。追踪由你手动切换。"]))
+    local function choice(key, text)
+        return {type = "toggle", text = text, disabled = function() return not tracking.enabled end,
+            getValue = function() return tracking[key] ~= false end,
+            setValue = function(value) tracking[key] = value; update() end}
+    end
+    return row(parent, y, choice("mining", L["寻找矿脉"]), choice("herbalism", L["寻找草药"]))
 end
 
 function U:BuildIcons(parent, y)
     local db = A.IconSettings()
     return row(parent, y, slider(L["图标大小"], db, "size", 16, 100, A.DrawProfession))
+end
+
+function U:BuildUnitFrames(parent, y)
+    local db = A.PlayerEnergySettings()
+    local enabled = toggle(L["猎豹形态能量条"], db, "enabled", function()
+        A.ApplyPlayerEnergy()
+        E:RefreshPage()
+    end, L["在 EUI 玩家框体下方显示德鲁伊猎豹形态的能量。"])
+    enabled.disabled = function() return not A.IsDruid() end
+    enabled.disabledTooltip = L["此选项适用于德鲁伊。"]
+    local function inactive() return not db.enabled or not A.IsDruid() end
+    y = row(parent, y, enabled, slider(L["能量条长度"], db, "width", 0, 400, A.ApplyPlayerEnergy, inactive))
+    local function preview() A.ApplyPlayerEnergy(true) end
+    y = row(parent, y,
+        slider(L["能量条 X 偏移"], db, "x", -200, 200, preview, inactive),
+        slider(L["能量条 Y 偏移"], db, "y", -200, 200, preview, inactive))
+    return note(parent, y, L["长度为 0 时跟随玩家框体宽度。调整偏移会预览 3 秒。"])
+end
+
+function U:BuildSecondaryStats(parent, y)
+    local stats, D = A.SecondaryStats, K.CharacterStats
+    if not stats then return y end
+    local db = stats:Settings()
+    local profile, modes, bucket, _, id = stats:Selection()
+    local function apply()
+        stats:Apply()
+        E:RefreshPage(true)
+    end
+    local auto = toggle(L["按天赋自动选择"], db, "auto", apply,
+        L["每套天赋分别记住你勾选的属性，切换天赋后自动应用。"])
+    auto.disabled = function() return not db.enabled or not profile end
+    y = row(parent, y, toggle(L["启用次要属性显示增强"], db, "enabled", apply), auto)
+    if not profile then return y end
+
+    local labels = {}
+    for _, mode in ipairs(D.modes) do labels[mode.key] = L[mode.name] end
+    if db.auto then
+        y = note(parent, y, L["当前天赋 %s · %s"]:format(stats:TalentLabel(profile), labels[profile.mode]))
+    else
+        y = row(parent, y, {type = "dropdown", text = L["属性方案"], values = labels, order = modes,
+            getValue = function() return profile.mode end,
+            setValue = function(value) stats:SetChoice(id, nil, nil, value); E:RefreshPage(true) end,
+            disabled = function() return not db.enabled or not id or #modes < 2 end})
+    end
+    local function choice(key)
+        if not key then return end
+        return {type = "toggle", text = stats:Label(key),
+            getValue = function()
+                local _, _, _, saved = stats:Selection()
+                return not saved or saved[key] ~= false
+            end,
+            setValue = function(value) stats:SetChoice(id, bucket, key, value) end,
+            disabled = function() return not db.enabled or not id end}
+    end
+    local keys = D.plans[profile.mode]
+    for i = 1, #keys, 2 do y = row(parent, y, choice(keys[i]), choice(keys[i + 1])) end
+    return note(parent, y, L["EUI 自己的次要属性显示开启时才会应用这些选项。EUI 的手动配置会保留。"])
 end

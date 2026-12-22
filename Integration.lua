@@ -11,7 +11,7 @@ if A.shared then
         if not K.db then return end
         KzzEUIEnhanceDB=KzzEUIEnhanceDB or {}
         for _,key in ipairs({"chat","shout","shortcuts","equipmentPanel",
-            "professionCooldowns","latency","lootRoll","lootRollResults","cvars","schema"}) do
+            "professionCooldowns","gatheringTracking","latency","lootRoll","lootRollResults","cvars","schema"}) do
             KzzEUIEnhanceDB[key]=K.Copy(K.db[key])
         end
     end)
@@ -257,6 +257,8 @@ local groups={
     {"Latency",L["延迟容限"],{L["施法延迟容限"],"Latency"},{L["各职业设置"],"Classes"}},
     {"Roll",L["掷骰详情"],{L["掷骰详情"],"LootRoll"}},
     {"Reminders",L["专业提醒"],{L["其他提醒"],"Cooldowns"},{L["图标设置"],"Icons"}},
+    {"UnitFrames",L["单位框体增强"],{L["单位框体增强"],"UnitFrames"}},
+    {"SecondaryStats",L["次要属性显示增强"],{L["次要属性显示增强"],"SecondaryStats"}},
 }
 function A.AddPages(modules)
     for _,group in ipairs(groups) do

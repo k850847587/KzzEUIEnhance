@@ -159,6 +159,10 @@ local function register()
         }
     end
     if A.AddPages then A.AddPages(modules) end
+    modules[#modules + 1] = {
+        key = "Changelog", title = L["更新日志"], pages = {L["更新日志"]},
+        description = L["查看已安装版本的更新内容。"], buildPage = A.BuildChangelog,
+    }
     return eui.RegisterPlugin(addonName, { label = A.title, modules = modules })
 end
 

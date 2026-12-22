@@ -209,7 +209,11 @@ function A.IconSettings()
     return db.professionIcons
 end
 local editing=false
-local items={{"arcanite",134459,L["奥金"]},{"saltShaker",132836,L["筛盐"]}}
+local items={
+    {"arcanite",134459,L["奥金"]},{"saltShaker",132836,L["筛盐"]},
+    {"mining","Interface\\Icons\\Trade_Mining",L["寻找矿脉"],true},
+    {"herbalism","Interface\\Icons\\Trade_Herbalism",L["寻找草药"],true},
+}
 for _,item in ipairs(items) do
     local f=CreateFrame("Frame",nil,group)
     item.frame=f
@@ -217,6 +221,7 @@ for _,item in ipairs(items) do
     f.icon:SetPoint("TOP")
     local texture=f.icon:CreateTexture(nil,"ARTWORK")
     texture:SetAllPoints();texture:SetTexture(item[2])
+    f.texture=texture
     texture:SetTexCoord(.075,.925,.075,.925)
     f.label=f:CreateFontString(nil,"OVERLAY","GameFontNormal")
     f.label:SetPoint("BOTTOM")
@@ -232,8 +237,11 @@ function A.DrawProfession()
     local width=0
     for _,item in ipairs(items) do
         local f=item.frame
-        local warning=K.ProfessionCooldowns.warnings[item[1]]
-        local visible=preview or (warning and K.db.professionCooldowns[item[1]] and not inCombat)
+        local gathering=item[4]
+        local warning
+        if gathering then warning=K.GatheringTracking.reminders[item[1]]
+        elseif K.db.professionCooldowns[item[1]] then warning=K.ProfessionCooldowns.warnings[item[1]] end
+        local visible=preview or (warning and not inCombat)
         f:SetShown(not not visible)
         if preview or not visible then K.ButtonGlow:Stop(f.icon) end
         if visible then
@@ -241,6 +249,8 @@ function A.DrawProfession()
             local short=item[3]
             f.label:SetText((preview or warning.badge) and short.." · "..state or short)
             f.icon:SetSize(size,size)
+            local texture=not preview and warning.icon or item[2]
+            if texture~=f.textureID then f.texture:SetTexture(texture);f.textureID=texture end
             if not preview then K.ButtonGlow:Start(f.icon) end
             local w=math.max(size,f.label:GetStringWidth()+6)
             f:SetSize(w,h);f:ClearAllPoints();f:SetPoint("RIGHT",group,"RIGHT",-width,0)
