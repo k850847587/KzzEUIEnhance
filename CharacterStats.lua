@@ -1,18 +1,19 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
 local D = {generation=0, dirty=true, subscribers={}, values={}, profiles={}}
 K.CharacterStats = D
 D.modes = {
-    {key="auto",name="自动（天赋）"}, {key="melee",name="近战"},
-    {key="ranged",name="远程"}, {key="spell",name="法术"}, {key="heal",name="治疗"},
+    {key="auto",name=L["自动（天赋）"]}, {key="melee",name=L["近战"]},
+    {key="ranged",name=L["远程"]}, {key="spell",name=L["法术"]}, {key="heal",name=L["治疗"]},
 }
 local talents = {
-    WARRIOR={"武器","狂怒","防护"}, PALADIN={"神圣","防护","惩戒"},
-    HUNTER={"野兽控制","射击","生存"}, ROGUE={"刺杀","战斗","敏锐"},
-    PRIEST={"戒律","神圣","暗影"}, SHAMAN={"元素","增强","恢复"},
-    MAGE={"奥术","火焰","冰霜"}, WARLOCK={"痛苦","恶魔学识","毁灭"},
-    DRUID={"平衡","野性战斗","恢复"},
+    WARRIOR={L["武器"],L["狂怒"],L["防护"]}, PALADIN={L["神圣"],L["防护"],L["惩戒"]},
+    HUNTER={L["野兽控制"],L["射击"],L["生存"]}, ROGUE={L["刺杀"],L["战斗"],L["敏锐"]},
+    PRIEST={L["戒律"],L["神圣"],L["暗影"]}, SHAMAN={L["元素"],L["增强"],L["恢复"]},
+    MAGE={L["奥术"],L["火焰"],L["冰霜"]}, WARLOCK={L["痛苦"],L["恶魔学识"],L["毁灭"]},
+    DRUID={L["平衡"],L["野性战斗"],L["恢复"]},
 }
 -- When talent points are unavailable, only a learned final-tier talent is used.
 local signatures = {
@@ -27,17 +28,17 @@ local signatures = {
     DRUID={{24858},{417141},{408120,1238214,1238215}},
 }
 local definitions = {
-    ilvl={title="装等",color={.68,1,.91},format="%.1f"},
-    ap={title="攻强",color={1,.70,.37},format="%.0f"},
-    spell={title="法强",color={1,.70,.37},format="%.0f"},
-    heal={title="治疗",color={1,.70,.37},format="%.0f"},
-    crit={title="暴击",color={1,.97,0},format="%.1f%%"},
-    haste={title="急速",color={.56,1,.62},format="%.1f%%"},
-    hit={title="命中",color={.38,.94,1},format="%.1f%%"},
-    expertise={title="精准",color={.38,.94,1},format="%.0f"},
-    arp={title="破甲",color={1,.35,.38},format="%.1f%%"},
-    spirit={title="精神",color={.38,.94,1},format="%.0f"},
-    regen={title="回蓝",color={.68,1,.91},format="%.0f"},
+    ilvl={title=L["装等"],color={.68,1,.91},format="%.1f"},
+    ap={title=L["攻强"],color={1,.70,.37},format="%.0f"},
+    spell={title=L["法强"],color={1,.70,.37},format="%.0f"},
+    heal={title=L["治疗"],color={1,.70,.37},format="%.0f"},
+    crit={title=L["暴击"],color={1,.97,0},format="%.1f%%"},
+    haste={title=L["急速"],color={.56,1,.62},format="%.1f%%"},
+    hit={title=L["命中"],color={.38,.94,1},format="%.1f%%"},
+    expertise={title=L["精准"],color={.38,.94,1},format="%.0f"},
+    arp={title=L["破甲"],color={1,.35,.38},format="%.1f%%"},
+    spirit={title=L["精神"],color={.38,.94,1},format="%.0f"},
+    regen={title=L["回蓝"],color={.68,1,.91},format="%.0f"},
 }
 local plans = {
     melee={"ilvl","ap","crit","haste","hit","expertise","arp"},
@@ -146,7 +147,7 @@ end
 function D:Detect()
     local className,class=call(UnitClass,"player")
     self.class=K.Plain(class) and type(class)=="string" and class or nil
-    self.className=K.Plain(className) and type(className)=="string" and className or "未知职业"
+    self.className=K.Plain(className) and type(className)=="string" and className or L["未知职业"]
     self.tree=self:TalentTree()
     local c,t=self.class,self.tree
     local mode="spell"
@@ -178,10 +179,10 @@ function D:GetProfile(mode)
 end
 function D:Summary(profile)
     profile=profile or self:GetProfile()
-    local label=talents[profile.class] and talents[profile.class][profile.tree] or "天赋未识别"
+    local label=talents[profile.class] and talents[profile.class][profile.tree] or L["天赋未识别"]
     local modeName=profile.mode
     for _,mode in ipairs(self.modes) do if mode.key==profile.mode then modeName=mode.name end end
-    return "当前："..profile.className.." · "..label.."　显示："..modeName
+    return L["当前："]..profile.className.." · "..label..L["　显示："]..modeName
 end
 function D:ReadCurrent(key,profile)
     if key=="ilvl" then

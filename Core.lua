@@ -1,10 +1,11 @@
+local L=select(2,...).L
 local addonName, K = ...
 if not EllesmereUI.IS_FOREVER or K.engine then return end
 K.engine=_G.KzzToolbox or {}
 K.shared=_G.KzzToolbox~=nil
 if K.shared then return end
 K=K.engine
-K.name, K.version = addonName, "1.0.23"
+K.name, K.version = addonName, "1.0.24"
 K.icon = "Interface\\AddOns\\KzzEUIEnhance\\Media\\KzzEUIIcon"
 -- Current KZZ layout is the zero point for the user-facing bar offsets.
 K.chatOrigin = {x=0, y=28}
@@ -15,7 +16,7 @@ K.defaults = {
     chat = {
         enabled = true, quickBar = true, altArrows = true,
         tab = true, sticky = true, autoBigfoot = false,
-        barX = 0, barY = 0, barPosition = "TOP", buttonSize = 24,
+        barX = 0, barY = 0, buttonSize = 24,
         barFontSize = 19, barSpacing = 0, quickOrder = {},
         tabChannels = {SAY=true, YELL=false, PARTY=true, RAID=true, GUILD=true, INSTANCE_CHAT=true},
         quickChannels = {},
@@ -23,18 +24,17 @@ K.defaults = {
             OFFICER=true,INSTANCE_CHAT=true,WHISPER=true,BN_WHISPER=true,CHANNEL=true},
     },
     whispers = {enabled=true,sound=false,scale=100,listTransparency=8,recordTransparency=8,characters={},window={}},
-    shout = {message="MLD 来DPS/N 清全任务",
+    shout = {message=L["MLD 来DPS/N 清全任务"],
         channels={GENERAL=true,TRADE=true,LFG=true,WORLD=true}},
     action = {cooldowns = true, combatPage = true, petTaunt = true, rangeColor = true},
     talentSwitch = {enabled=false,size=40,point="CENTER",relative="CENTER",x=-220,y=-100,
-        defaultSets={"野性战斗","恢复"},characters={}},
+        defaultSets={L["野性战斗"],L["恢复"]},characters={}},
     quest = {bestPrice = true, autoCollapseZones = false, nativeQuestLinks = true, zoneRestore = {},
         completionVoice = true},
     stats = {enabled = false, mode = "auto", fontSize = 18, bold = false, spacing = 2,
         fields = {ilvl=true,crit=true,haste=true,hit=true,ap=true,expertise=true,arp=true,
             spell=true,heal=true,spirit=true,regen=true},
         point = "TOPLEFT", relative = "CENTER", x = -430, y = -170},
-    characterPanel = {durability=true,itemLevel=true,bottomTabs=true},
     equipmentPanel = {enabled=true,width=265,fontSize=14,enchants=true,sources=true,unknown={}},
     shortcuts = {enabled=false,meeting=true,journal=true,fontSize=14,spacing=4,
         point="TOP",relative="TOP",x=0,y=-14},
@@ -97,13 +97,13 @@ function K.Clamp(value, lo, hi)
     return math.max(lo, math.min(hi, K.Number(value, lo)))
 end
 function K.Text(value, fallback)
-    if not K.Plain(value) then return fallback or "<受限信息>" end
+    if not K.Plain(value) then return fallback or L["<受限信息>"] end
     local ok, text = pcall(tostring, value)
     if ok and K.Plain(text) and type(text)=="string" then return text end
-    return fallback or "<无法读取>"
+    return fallback or L["<无法读取>"]
 end
 function K:Print(text)
-    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff62c9ffKZZ Ellesmere 增强|r  " .. K.Text(text)) end
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(L["|cff62c9ffKZZ Ellesmere 增强|r  "] .. K.Text(text)) end
 end
 function K:On(event, owner, callback)
     if not self.listeners[event] then
@@ -170,7 +170,6 @@ K.frame:SetScript("OnEvent", function(_, event, ...)
         K.db.quest.completionSound=nil
         K.db.quest.completionCooldown=nil
         K.db.whispers.flash = nil
-        K.db.characterPanel.rightTabs = nil
         K.db.shout.loop = nil
         K.db.shout.interval = nil
         if previousChat and previousSchema<4 then

@@ -1,3 +1,4 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
@@ -22,7 +23,7 @@ local reminderIcons={
     {key="legacyPoints",icon="Interface\\Icons\\INV_Misc_Book_11"},
 }
 local reminderLabelGap=5
-local legacyPreview={label="传承点",badge="2"}
+local legacyPreview={label=L["传承点"],badge="2"}
 local eventNames={"PLAYER_ENTERING_WORLD","PLAYER_UPDATE_RESTING","PLAYER_STARTED_MOVING","PLAYER_STOPPED_MOVING",
     "ZONE_CHANGED","ZONE_CHANGED_INDOORS","ZONE_CHANGED_NEW_AREA",
     "PLAYER_XP_UPDATE","UPDATE_EXHAUSTION","PLAYER_LEVEL_UP",
@@ -177,12 +178,12 @@ function E:UpdateSleep(state,event)
     elseif self.lastStacks and stacks and stacks~=self.lastStacks then
         self.cycleStart=now;self.fullReady=stacks>=3 and stacks>self.lastStacks
         if stacks>self.lastStacks and K.db.experience.announce and UIErrorsFrame then
-            UIErrorsFrame:AddMessage(stacks>=3 and "睡袋已满 3/3 层，可以起身了" or "睡袋：已获得第 "..stacks.." 层",.4,1,.6)
+            UIErrorsFrame:AddMessage(stacks>=3 and L["睡袋已满 3/3 层，可以起身了"] or L["睡袋：已获得第 "]..stacks..L[" 层"],.4,1,.6)
         end
     elseif stacks and stacks>=3 and not self.fullReady and expiration and self.lastExpiration
         and expiration>self.lastExpiration+1 then
         self.fullReady=true
-        if K.db.experience.announce and UIErrorsFrame then UIErrorsFrame:AddMessage("睡袋：3/3 层已刷新，可以起身了",.4,1,.6) end
+        if K.db.experience.announce and UIErrorsFrame then UIErrorsFrame:AddMessage(L["睡袋：3/3 层已刷新，可以起身了"],.4,1,.6) end
     end
     self.lastStacks=stacks;self.lastExpiration=expiration
     K.db.experience.sleepCycle={start=self.cycleStart,server=num(call(GetServerTime)),guid=word(call(UnitGUID,"player"))}
@@ -234,14 +235,14 @@ function E:Place(frame,objects,w,h,gap,growth)
     end
 end
 function E:Warnings(state,preview)
-    if preview then return {tent="帐篷",sleep="睡袋"},1 end
+    if preview then return {tent=L["帐篷"],sleep=L["睡袋"]},1 end
     if not self:IsAvailable() then return {} end
     if not state or not state.complete or call(UnitIsDeadOrGhost,"player")==true then return {} end
     local result={}
     local stacks=state.sleep==false and 0 or type(state.sleep)=="table" and num(state.sleep.stacks) or nil
-    if stacks and stacks<3 then result.sleep="睡袋" end
+    if stacks and stacks<3 then result.sleep=L["睡袋"] end
     local rested=num(state.restedPercent)
-    if state.restLock==false and state.camp==false and rested and rested<=5 then result.tent="帐篷" end
+    if state.restLock==false and state.camp==false and rested and rested<=5 then result.tent=L["帐篷"] end
     return result,stacks
 end
 function E:BarModels(state,preview)
@@ -249,20 +250,20 @@ function E:BarModels(state,preview)
     if preview then
         local deadline=self.previewUntil or now+15
         return {
-            camp={name="营火",expires=deadline+33,duration=60},
-            sleep={name="睡袋 1/3 → 2层",expires=deadline+21,duration=60,stacks=1},
+            camp={name=L["营火"],expires=deadline+33,duration=60},
+            sleep={name=L["睡袋 1/3 → 2层"],expires=deadline+21,duration=60,stacks=1},
         }
     end
     local models={}
     if not state then return models end
     if type(state.camp)=="table" and state.restLock==false and remaining(state.camp) and remaining(state.camp)>0 then
-        models.camp={name="营火",expires=state.camp.expires,duration=state.camp.duration}
+        models.camp={name=L["营火"],expires=state.camp.expires,duration=state.camp.duration}
     end
     if self.sleeping and self.cycleStart then
         local stacks=self.lastStacks
-        local name=not stacks and "睡袋 · 层数读取中" or stacks>=3 and "睡袋 3/3 · 刷新中"
-            or "睡袋 "..stacks.."/3 → "..(stacks+1).."层"
-        models.sleep={name=self.fullReady and "睡袋 3/3 层已刷新" or name,expires=self.cycleStart+60,duration=60,
+        local name=not stacks and L["睡袋 · 层数读取中"] or stacks>=3 and L["睡袋 3/3 · 刷新中"]
+            or L["睡袋 "]..stacks.."/3 → "..(stacks+1)..L["层"]
+        models.sleep={name=self.fullReady and L["睡袋 3/3 层已刷新"] or name,expires=self.cycleStart+60,duration=60,
             done=self.fullReady,stacks=stacks}
     end
     return models
@@ -392,7 +393,7 @@ function E:UpdateViews()
             row.title:SetFont(font,textSize,"OUTLINE");row.time:SetFont(font,textSize,"OUTLINE")
             if vertical then
                 row.title:SetPoint("TOP",row.icon,"BOTTOM",0,-1)
-                row.title:SetText(key=="sleep" and ("睡袋\n"..(model.stacks or "?").."/3") or model.name)
+                row.title:SetText(key=="sleep" and (L["睡袋\n"]..(model.stacks or "?").."/3") or model.name)
                 row.time:SetPoint("CENTER",row.track,"CENTER",0,0)
             else
                 row.title:SetPoint("LEFT",row.track,"LEFT",4,0);row.title:SetText(model.name)
@@ -401,7 +402,7 @@ function E:UpdateViews()
             local left=math.max(0,model.expires-GetTime())
             local ratio=math.min(1,left/model.duration)
             row.track:SetValue(model.done and 1 or ratio)
-            row.time:SetText(model.done and "完成" or left>0 and (math.ceil(left).."秒") or key=="sleep" and "等待叠层" or "完成")
+            row.time:SetText(model.done and L["完成"] or left>0 and (math.ceil(left)..L["秒"]) or key=="sleep" and L["等待叠层"] or L["完成"])
             timed=timed or not model.done
             barObjects[#barObjects+1]=row
         end
@@ -493,7 +494,7 @@ function E:Apply()
 end
 function E:Preview()
     if not self:IsAvailable() then return false end
-    if InCombatLockdown() then K:Print("脱战后可以预览经验 Buff。");return false end
+    if InCombatLockdown() then K:Print(L["脱战后可以预览经验 Buff。"]);return false end
     self:Create();self:Control();self.control:RegisterEvent("PLAYER_REGEN_DISABLED")
     self.previewUntil=GetTime()+15
     self.iconsDrag:Position();self.barsDrag:Position();self:UpdateViews();return true

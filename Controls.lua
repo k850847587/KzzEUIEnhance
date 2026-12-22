@@ -1,3 +1,4 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine then return end
 local K=A.engine
@@ -78,55 +79,46 @@ local function checkbox(parent,text,get,set,width,isolated)
     if not isolated then U.refreshers[#U.refreshers+1]=b.refresh end
     return b
 end
-local function slider(parent,label,get,set,lo,hi,step,width,isolated,decimalInput)
-    local holder=CreateFrame("Frame",nil,parent)
-    holder:SetSize(width or 310,54)
-    holder.title=font(holder,14);holder.title:SetPoint("TOPLEFT");holder.title:SetText(label)
-    holder.title:SetWidth((width or 310)-2);holder.title:SetWordWrap(false)
-    local s=CreateFrame("Slider",nil,holder,"BackdropTemplate")
-    s:SetOrientation("HORIZONTAL");s:SetSize((width or 310)-63,12)
-    s:SetPoint("TOPLEFT",0,-28)
-    s:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"});s:SetBackdropColor(.17,.2,.25,1)
-    s:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-    local thumb=s:GetThumbTexture();thumb:SetSize(9,18);thumb:SetVertexColor(.38,.75,1,1)
-    s:SetMinMaxValues(lo,hi);s:SetValueStep(step or 1)
-    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    local edit=CreateFrame("EditBox",nil,holder,"BackdropTemplate")
-    edit:SetSize(52,25);edit:SetPoint("LEFT",s,"RIGHT",10,0)
-    panel(edit,.025,.04,.055,1);edit:SetTextInsets(6,6,2,2)
-    edit:SetAutoFocus(false);edit:SetFontObject(GameFontNormal);edit:SetTextColor(1,.82,0,1)
-    edit:SetNumeric(not decimalInput and lo>=0 and (step or 1)>=1)
-    holder.slider,holder.edit=s,edit
-    local function value(v) return K.Clamp(math.floor(K.Clamp(v,lo,hi)/(step or 1)+.5)*(step or 1),lo,hi) end
-    holder.refresh=function()
-        holder.sync=true
-        local v=decimalInput and K.Clamp(get(),lo,hi) or value(get())
-        s:SetValue(value(v));edit:SetText(tostring(v))
-        holder.sync=false
+-- Match the slider and value field used by the macro page's DualRow.
+local E=EllesmereUI
+function A.StyleInput(box)
+    if box.kzzEUIInput then return end
+    box.kzzEUIInput=true
+    if box.SetBackdrop then box:SetBackdrop(nil) end
+    local bg=box:CreateTexture(nil,"BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(E.SL_INPUT_R,E.SL_INPUT_G,E.SL_INPUT_B,math.min(1,E.SL_INPUT_A+E.MW_INPUT_ALPHA_BOOST))
+    E.MakeRoundedBorder(box,E.BORDER_R,E.BORDER_G,E.BORDER_B,E.SL_INPUT_BRD_A,bg)
+    box:SetFont(E.EXPRESSWAY,13,"")
+    local function dim()
+        box:SetTextColor(E.TEXT_DIM_R,E.TEXT_DIM_G,E.TEXT_DIM_B,E.TEXT_DIM_A)
     end
-    s:SetScript("OnValueChanged",function(_,v)
-        if holder.sync then return end
-        v=value(v);edit:SetText(tostring(v));set(v)
-    end)
-    edit:SetScript("OnEnterPressed",function(owner)
-        local input=owner:GetText()
-        local v=decimalInput and K.Clamp(input,lo,hi) or value(input)
-        set(v);holder.refresh();owner:ClearFocus()
-    end)
-    edit:SetScript("OnEscapePressed",function(owner) holder.refresh();owner:ClearFocus() end)
-    holder.refresh();if not isolated then U.refreshers[#U.refreshers+1]=holder.refresh end
-    scrollableControl(s);scrollableControl(edit)
-    return holder
+    dim()
+    box:HookScript("OnEditFocusGained",function() box:SetTextColor(1,1,1,1) end)
+    box:HookScript("OnEditFocusLost",dim)
 end
-local function enabled(widget,on)
-    -- EditBox exposes Enable/Disable, not Button's SetEnabled convenience API.
-    local function set(control)
-        if on then control:Enable() else control:Disable() end
+
+local function slider(parent,label,get,set,lo,hi,step,width)
+    local holder=CreateFrame("Frame",nil,parent)
+    holder:SetSize(width,54)
+    local title=font(holder,14)
+    title:SetFont(E.EXPRESSWAY,14,"")
+    title:SetPoint("TOPLEFT");title:SetText(label)
+    title:SetWidth(width-2);title:SetWordWrap(false)
+    local track,box,refresh,thumb=E.BuildSliderCore(holder,width-62,4,14,40,26,13,
+        E.SL_INPUT_A,lo,hi,step,get,set,true)
+    box:SetPoint("BOTTOMRIGHT",holder,"BOTTOMRIGHT",0,2)
+    track:SetPoint("RIGHT",box,"LEFT",-12,0)
+    function holder:SetAvailable(on)
+        if not on and box:HasFocus() then box:ClearFocus() end
+        thumb._sliderDisabled=not on
+        box:EnableMouse(on)
+        self:SetAlpha(on and 1 or .3)
     end
-    if widget.slider then set(widget.slider);set(widget.edit)
-    else set(widget) end
-    if widget.label then widget.label:SetTextColor(on and .94 or .45,on and .95 or .47,on and .97 or .5) end
-    widget:SetAlpha(on and 1 or .5)
+    U.refreshers[#U.refreshers+1]=function()
+        if not box:HasFocus() then refresh() end
+    end
+    return holder
 end
 local function scrollFrame(parent)
     -- Keep the client's native hit testing, paging and dragging; replace its art.
@@ -219,7 +211,7 @@ local function dropdown(parent,entries,get,set,width,name)
     b.refresh=function()
         local value,label=get()
         if not label then for _,entry in ipairs(entries()) do if entry.value==value then label=entry.label;break end end end
-        b.label:SetText(label or "请选择")
+        b.label:SetText(label or L["请选择"])
         if popup:IsShown() then render() end
     end
     b:SetScript("OnClick",function()
@@ -239,7 +231,7 @@ local function dropdown(parent,entries,get,set,width,name)
     return b
 end
 U.widgets={panel=panel,font=font,button=button,checkbox=checkbox,slider=slider,dropdown=dropdown,
-    scrollFrame=scrollFrame,enabled=enabled,paint=paint}
+    scrollFrame=scrollFrame,paint=paint}
 function U:Section(parent,title)
     local y=parent.cursor or 0
     local label=font(parent,18,{.38,.77,1});label:SetPoint("TOPLEFT",10,-y);label:SetText(title)
@@ -277,48 +269,6 @@ function U:Choice(parent,title,choices,get,set)
     end
     parent.cursor=parent.cursor+44
 end
-function U:Color(parent,title,get,set)
-    local y=parent.cursor
-    local swatch=button(parent,title,190,function()
-        local picker=ColorPickerFrame
-        if not picker then K:Print("可在右侧输入六位颜色代码。");return end
-        local old=K.Copy(get())
-        local function changed()
-            local r,g,b=picker:GetColorRGB()
-            local alpha=picker.GetColorAlpha and picker:GetColorAlpha() or old[4] or 1
-            set({r,g,b,alpha});U:Refresh()
-        end
-        local function cancelled() set(K.Copy(old));U:Refresh() end
-        if picker.SetupColorPickerAndShow then
-            picker:SetupColorPickerAndShow({r=old[1],g=old[2],b=old[3],opacity=old[4] or 1,hasOpacity=true,
-                swatchFunc=changed,opacityFunc=changed,cancelFunc=cancelled})
-        else
-            picker.func=changed;picker.opacityFunc=changed;picker.cancelFunc=cancelled
-            picker.hasOpacity=true;picker.opacity=1-(old[4] or 1)
-            picker:SetColorRGB(old[1],old[2],old[3]);picker:Show()
-        end
-    end)
-    swatch:SetPoint("TOPLEFT",12,-y)
-    swatch.sample=swatch:CreateTexture(nil,"OVERLAY");swatch.sample:SetSize(18,18);swatch.sample:SetPoint("LEFT",7,0)
-    swatch.label:ClearAllPoints();swatch.label:SetPoint("LEFT",swatch.sample,"RIGHT",8,0)
-    local edit=CreateFrame("EditBox",nil,parent,"BackdropTemplate")
-    panel(edit,.025,.04,.055,1);edit:SetSize(100,30);edit:SetPoint("LEFT",swatch,"RIGHT",12,0)
-    edit:SetFontObject(GameFontNormal);edit:SetTextInsets(6,6,2,2);edit:SetAutoFocus(false)
-    edit:SetScript("OnEnterPressed",function(owner)
-        local text=owner:GetText():gsub("^#","")
-        if #text==6 and text:match("^%x+$") then
-            set({tonumber(text:sub(1,2),16)/255,tonumber(text:sub(3,4),16)/255,tonumber(text:sub(5,6),16)/255,get()[4] or 1})
-        else K:Print("颜色代码应为六位十六进制，例如 #4DB8DB。") end
-        owner:ClearFocus();U:Refresh()
-    end)
-    edit:SetScript("OnEscapePressed",function(owner) owner:ClearFocus();U:Refresh() end)
-    self.refreshers[#self.refreshers+1]=function()
-        local color=get();swatch.sample:SetColorTexture(unpack(color))
-        edit:SetText(string.format("#%02X%02X%02X",math.floor(K.Clamp(color[1],0,1)*255+.5),
-            math.floor(K.Clamp(color[2],0,1)*255+.5),math.floor(K.Clamp(color[3],0,1)*255+.5)))
-    end
-    scrollableControl(edit);parent.cursor=y+42
-end
 local function changed()
     K.Chat:Apply();U:Refresh()
 end
@@ -327,38 +277,29 @@ local function field(tableName,key)
         function(value) K.db[tableName][key]=value;changed() end
 end
 function U:BuildChatInput(parent)
-    self:Section(parent,"聊天输入")
-    self:Check(parent,"启用聊天增强",field("chat","enabled"))
+    self:Section(parent,L["聊天输入"])
+    self:Check(parent,L["启用聊天增强"],field("chat","enabled"))
     local getArrows,setArrows=field("chat","altArrows")
-    self:Check(parent,"免 Alt 移动光标／上下查看输入记录",getArrows,setArrows,
-        "普通聊天使用免 Alt 历史；斜杠命令请用原生 Alt＋上下键历史。")
-    self:Check(parent,"Tab 切频道，Shift＋Tab 反向切换",field("chat","tab"))
-    self:Check(parent,"记住上一次发言频道（频道粘连）",field("chat","sticky"))
+    self:Check(parent,L["免 Alt 移动光标／上下查看输入记录"],getArrows,setArrows,
+        L["普通聊天使用免 Alt 历史；斜杠命令请用原生 Alt＋上下键历史。"])
+    self:Check(parent,L["Tab 切频道，Shift＋Tab 反向切换"],field("chat","tab"))
+    self:Check(parent,L["记住上一次发言频道（频道粘连）"],field("chat","sticky"))
     local getBigfoot,setBigfoot=field("chat","autoBigfoot")
-    self:Check(parent,"自动加入大脚频道",getBigfoot,setBigfoot,
-        "启用后自动加入“大脚世界频道”。关闭只停止自动加入，不会退出已加入的频道。")
+    self:Check(parent,L["自动加入大脚频道"],getBigfoot,setBigfoot,
+        L["启用后自动加入“大脚世界频道”。关闭只停止自动加入，不会退出已加入的频道。"])
 end
 function U:BuildChatBar(parent)
-    self:Section(parent,"聊天快捷条")
-    self:Check(parent,"显示聊天快捷条",field("chat","quickBar"))
-    self:Paragraph(parent,"频道顺序在「频道选择」里调整。点击骰子查看 Roll 点详情。")
-    local placement=button(parent,"快捷条位置",210,function()
-        K.db.chat.barPosition=K.db.chat.barPosition=="INPUT" and "TOP" or "INPUT";changed()
-    end)
-    placement:SetPoint("TOPLEFT",12,-parent.cursor)
-    self.refreshers[#self.refreshers+1]=function()
-        placement.label:SetText("快捷条："..(K.db.chat.barPosition=="INPUT" and "输入框上方" or "聊天框上方"))
-    end
-    parent.cursor=parent.cursor+48
-    self:Range(parent,"快捷条横向偏移",function() return K.db.chat.barX end,function(v) K.db.chat.barX=v;K.Chat:RefreshBar() end,-600,600)
-    self:Range(parent,"快捷条纵向偏移",function() return K.db.chat.barY end,function(v) K.db.chat.barY=v;K.Chat:RefreshBar() end,-300,300)
-    self:Range(parent,"快捷条字号",function() return K.db.chat.barFontSize end,function(v) K.db.chat.barFontSize=v;K.Chat:RefreshBar() end,12,30)
-    self:Range(parent,"按钮宽度",function() return K.db.chat.buttonSize end,function(v) K.db.chat.buttonSize=v;K.Chat:RefreshBar() end,18,40)
-    self:Range(parent,"文字间距",function() return K.db.chat.barSpacing end,function(v) K.db.chat.barSpacing=v;K.Chat:RefreshBar() end,-8,15)
+    self:Section(parent,L["聊天快捷条"])
+    self:Check(parent,L["显示聊天快捷条"],field("chat","quickBar"))
+    self:Paragraph(parent,L["频道顺序在「频道选择」里调整。点击骰子查看 Roll 点详情。"])
+    self:Paragraph(parent,L["通过 EUI 编辑模式移动聊天快捷条。"])
+    self:Range(parent,L["快捷条字号"],function() return K.db.chat.barFontSize end,function(v) K.db.chat.barFontSize=v;K.Chat:RefreshBar() end,12,30)
+    self:Range(parent,L["按钮宽度"],function() return K.db.chat.buttonSize end,function(v) K.db.chat.buttonSize=v;K.Chat:RefreshBar() end,18,40)
+    self:Range(parent,L["文字间距"],function() return K.db.chat.barSpacing end,function(v) K.db.chat.barSpacing=v;K.Chat:RefreshBar() end,-8,15)
 end
 function U:BuildChatShout(parent)
-    self:Paragraph(parent,"填写喊话内容，选择综合、交易、寻求组队或大脚世界频道。启用聊天快捷条后，左键「喊话」可单发。")
-    local control=button(parent,"编辑喊话",158,function(owner) K.Shout:Open(owner) end)
+    self:Paragraph(parent,L["填写喊话内容，选择综合、交易、寻求组队或大脚世界频道。启用聊天快捷条后，左键「喊话」可单发。"])
+    local control=button(parent,L["编辑喊话"],158,function(owner) K.Shout:Open(owner) end)
     control:SetPoint("TOPLEFT",12,-parent.cursor)
     control:HookScript("OnHide",function(owner)
         local shout=K.Shout
@@ -367,11 +308,11 @@ function U:BuildChatShout(parent)
     parent.cursor=parent.cursor+46
 end
 function U:BuildChannels(parent)
-    self:Section(parent,"频道选择")
-    self:Paragraph(parent,"勾选要显示的快捷字，用右侧箭头调整顺序；“宏”也能排序。公共频道使用当前已加入的编号，换地图后无需重设。")
+    self:Section(parent,L["频道选择"])
+    self:Paragraph(parent,L["勾选要显示的快捷字，用右侧箭头调整顺序；“宏”也能排序。公共频道使用当前已加入的编号，换地图后无需重设。"])
     parent.rows={};parent.rowTop=parent.cursor
     parent.note=font(parent,14,{.66,.7,.76});parent.note:SetWidth(650);parent.note:SetWordWrap(true)
-    parent.note:SetText("未加入或不在对应队伍时，点击只提示当前不可用。“世”对应大脚世界频道／世界频道；公共频道共用粘连设置。私聊和 / 命令保留 Tab 补全。")
+    parent.note:SetText(L["未加入或不在对应队伍时，点击只提示当前不可用。“世”对应大脚世界频道／世界频道；公共频道共用粘连设置。私聊和 / 命令保留 Tab 补全。"])
     self:UpdateChannels(parent)
 end
 function U:UpdateChannels(parent)
@@ -384,24 +325,24 @@ function U:UpdateChannels(parent)
         if not row then
             row=CreateFrame("Frame",nil,parent);row:SetSize(650,32)
             row.name=font(row,14);row.name:SetPoint("TOPLEFT",0,-3);row.name:SetWidth(155)
-            row.quick=checkbox(row,"快捷条",function() return K.db.chat.quickChannels[entry.key]~=false end,
+            row.quick=checkbox(row,L["快捷条"],function() return K.db.chat.quickChannels[entry.key]~=false end,
                 function(v) K.db.chat.quickChannels[entry.key]=v;changed() end,84)
             row.quick:SetPoint("TOPLEFT",165,0)
             row.tab=checkbox(row,"Tab",function() return K.db.chat.tabChannels[entry.key] end,
                 function(v) K.db.chat.tabChannels[entry.key]=v;changed() end,68)
             row.tab:SetPoint("TOPLEFT",283,0)
             local stickyKey=entry.type or entry.key
-            row.sticky=checkbox(row,"粘连",function() return K.db.chat.stickyChannels[stickyKey] end,
+            row.sticky=checkbox(row,L["粘连"],function() return K.db.chat.stickyChannels[stickyKey] end,
                 function(v) K.db.chat.stickyChannels[stickyKey]=v;changed() end,95)
             row.sticky:SetPoint("TOPLEFT",377,0)
             row.up=button(row,"↑",32,function() K.Chat:MoveQuick(entry.key,-1);U:UpdateChannels(parent) end)
-            row.up:SetPoint("TOPLEFT",520,4);hint(row.up,"在快捷条中向前移一位")
+            row.up:SetPoint("TOPLEFT",520,4);hint(row.up,L["在快捷条中向前移一位"])
             row.down=button(row,"↓",32,function() K.Chat:MoveQuick(entry.key,1);U:UpdateChannels(parent) end)
-            row.down:SetPoint("TOPLEFT",560,4);hint(row.down,"在快捷条中向后移一位")
+            row.down:SetPoint("TOPLEFT",560,4);hint(row.down,L["在快捷条中向后移一位"])
             parent.rows[entry.key]=row
         end
         row:ClearAllPoints();row:SetPoint("TOPLEFT",12,-y);row:Show()
-        row.name:SetText(entry.label.." · "..entry.name)
+        row.name:SetText(L[entry.label].." · "..L[entry.name])
         row.tab:SetShown(not entry.macro);row.sticky:SetShown(not entry.macro)
         if index>1 then row.up:Enable() else row.up:Disable() end
         if index<#entries then row.down:Enable() else row.down:Disable() end
@@ -413,115 +354,107 @@ function U:UpdateChannels(parent)
     parent:SetHeight(parent.cursor+15)
 end
 function U:BuildCharacterPanel(parent)
-    self:Section(parent,"属性面板")
-    local db=K.db.characterPanel
-    local function panelCheck(key,title,owner,description)
-        local box=self:Check(parent,title,function() return not K:EllesmereActive() and db[key] end,
-            function(value)
-                if not K:EllesmereActive() then db[key]=value;owner:Apply() end
-            end,description)
-        self.refreshers[#self.refreshers+1]=function() enabled(box,not K:EllesmereActive()) end
-    end
-    panelCheck("durability","显示装备耐久",K.CharacterPanel,"在装备图标左下角显示耐久百分比，颜色随剩余耐久变化。")
-    panelCheck("itemLevel","显示装备装等",K.CharacterPanel,"在装备图标右上角显示物品等级。")
-    panelCheck("bottomTabs","人物标签放底部",K.CharacterTabs,"将人物窗口的标签横排在底部。")
-    if K:EllesmereActive() then self:Paragraph(parent,"EllesmereUI 启用时由它控制人物面板。") end
-    self:Section(parent,"装备展示")
-    if not K.EquipmentPanel then self:Paragraph(parent,"请完整退出游戏后重新进入，再打开此页面。");return end
+    self:Section(parent,L["装备展示"])
+    if not K.EquipmentPanel then self:Paragraph(parent,L["请完整退出游戏后重新进入，再打开此页面。"]);return end
     local function apply() K.EquipmentPanel:Apply() end
-    self:Check(parent,"显示角色装备展示",function() return K.db.equipmentPanel.enabled end,
+    self:Check(parent,L["显示角色装备展示"],function() return K.db.equipmentPanel.enabled end,
         function(v) K.db.equipmentPanel.enabled=v;apply() end)
-    self:Paragraph(parent,"贴在人物或观察窗口右侧；观察时，对方装备右边并排显示自己的装备。高度和背景跟随对应窗口。")
-    self:Range(parent,"面板宽度",function() return K.db.equipmentPanel.width end,
+    self:Paragraph(parent,L["贴在人物或观察窗口右侧；观察时，对方装备右边并排显示自己的装备。高度和背景跟随对应窗口。"])
+    self:Range(parent,L["面板宽度"],function() return K.db.equipmentPanel.width end,
         function(v) K.db.equipmentPanel.width=v;apply() end,240,520)
-    self:Range(parent,"文字大小",function() return K.db.equipmentPanel.fontSize end,
+    self:Range(parent,L["文字大小"],function() return K.db.equipmentPanel.fontSize end,
         function(v) K.db.equipmentPanel.fontSize=v;apply() end,10,18)
-    self:Check(parent,"显示附魔图标",function() return K.db.equipmentPanel.enchants end,
+    self:Check(parent,L["显示附魔图标"],function() return K.db.equipmentPanel.enchants end,
         function(v) K.db.equipmentPanel.enchants=v;apply() end)
-    self:Check(parent,"显示装备来源",function() return K.db.equipmentPanel.sources end,
+    self:Check(parent,L["显示装备来源"],function() return K.db.equipmentPanel.sources end,
         function(v) K.db.equipmentPanel.sources=v;apply() end)
-    self:Section(parent,"未知附魔")
-    self:Paragraph(parent,"未收录的附魔使用齿轮图标，保留实际效果和 ID。下方记录可选中复制。")
+    self:Section(parent,L["未知附魔"])
+    self:Paragraph(parent,L["未收录的附魔使用齿轮图标，保留实际效果和 ID。下方记录可选中复制。"])
     local scroll=scrollFrame(parent);scroll:SetPoint("TOPLEFT",12,-parent.cursor);scroll:SetSize(630,140)
-    local box=CreateFrame("EditBox",nil,scroll,"BackdropTemplate");panel(box,.025,.04,.055,1)
-    box:SetWidth(596);box:SetFont(GameFontNormal:GetFont(),12,"OUTLINE");box:SetTextInsets(8,8,6,6)
+    local box=CreateFrame("EditBox",nil,scroll)
+    box:SetWidth(596);box:SetTextInsets(8,8,6,6)
     box:SetMultiLine(true);box:SetAutoFocus(false);scroll:SetScrollChild(box)
     box:SetScript("OnEscapePressed",function(owner) owner:ClearFocus() end)
     box:SetScript("OnEditFocusGained",function(owner) owner.editing=true;owner:HighlightText() end)
     box:SetScript("OnEditFocusLost",function(owner) owner.editing=false end)
+    A.StyleInput(box)
     box:EnableMouseWheel(true);box:SetScript("OnMouseWheel",function(_,delta) scroll:Wheel(delta) end)
     self.refreshers[#self.refreshers+1]=function()
         if box.editing then return end
-        local value=K.EquipmentInfo:UnknownText();local _,lines=value:gsub("\n","")
-        box:SetText(value);box:SetHeight(math.max(125,(lines+1)*17+12));scroll:SyncScrollBar()
+        local value=K.EquipmentInfo:UnknownText()
+        box:SetText(value)
+        local _,breaks=value:gsub("\n","")
+        local lines=box.GetNumLines and box:GetNumLines() or breaks+1
+        box:SetHeight(math.max(125,lines*18+12))
+        scroll:SyncScrollBar()
     end
     parent.cursor=parent.cursor+154
 end
 function U:BuildShortcuts(parent)
-    self:Section(parent,"快捷按钮")
-    self:Check(parent,"启用快捷按钮",function() return K.db.shortcuts.enabled end,
+    self:Section(parent,L["快捷按钮"])
+    self:Check(parent,L["启用快捷按钮"],function() return K.db.shortcuts.enabled end,
         function(v) K.db.shortcuts.enabled=v;K.Shortcuts:Apply() end)
-    self:Paragraph(parent,"集结号左键优先打开荔枝组队，其次打开集合石。右键打开官方队伍查找器。副本手册左键打开手册，右键开关 Polestar。")
-    for _,entry in ipairs({{key="meeting",name="显示集结号"},{key="journal",name="显示副本手册"}}) do
+    self:Paragraph(parent,L["集结号左键优先打开荔枝组队，其次打开集合石。右键打开官方队伍查找器。副本手册左键打开手册，右键开关 Polestar。"])
+    for _,entry in ipairs({{key="meeting",name=L["显示集结号"]},{key="journal",name=L["显示副本手册"]}}) do
         self:Check(parent,entry.name,function() return K.db.shortcuts[entry.key] end,
             function(v) K.db.shortcuts[entry.key]=v;K.Shortcuts:Apply() end)
     end
-    self:Range(parent,"按钮字号",function() return K.db.shortcuts.fontSize end,
+    self:Range(parent,L["按钮字号"],function() return K.db.shortcuts.fontSize end,
         function(v) K.db.shortcuts.fontSize=v;K.Shortcuts:Apply() end,10,24)
-    self:Range(parent,"按钮间隔",function() return K.db.shortcuts.spacing end,
+    self:Range(parent,L["按钮间隔"],function() return K.db.shortcuts.spacing end,
         function(v) K.db.shortcuts.spacing=v;K.Shortcuts:Apply() end,0,60)
-    local reset=button(parent,"重置快捷按钮位置",190,function() K.Shortcuts:ResetPosition() end)
+    local reset=button(parent,L["重置快捷按钮位置"],190,function() K.Shortcuts:ResetPosition() end)
     reset:SetPoint("TOPLEFT",12,-parent.cursor);parent.cursor=parent.cursor+46
 end
 function U:BuildLootRoll(parent)
     local roll,results=K.LootRoll,K.LootRollResults
     local db=K.db.lootRoll
-    self:Check(parent,"显示掷骰结果",function() return db.results end,
+    self:Check(parent,L["显示掷骰结果"],function() return db.results end,
         function(value) db.results=value;roll:Apply() end,
-        "查看队友选择、点数和获胜者。悬停时暂停关闭计时。")
-    self:Range(parent,"结果停留时间（秒）",function() return db.resultDuration end,
+        L["查看队友选择、点数和获胜者。悬停时暂停关闭计时。"])
+    self:Range(parent,L["结果停留时间（秒）"],function() return db.resultDuration end,
         function(value) db.resultDuration=value end,1,15)
-    local preview=button(parent,"预览结果",130,function() results:Preview() end)
+    local preview=button(parent,L["预览结果"],130,function() results:Preview() end)
     preview:SetPoint("TOPLEFT",12,-parent.cursor)
-    local reset=button(parent,"重置结果位置",152,function() results:ResetPosition() end)
+    local reset=button(parent,L["重置结果位置"],152,function() results:ResetPosition() end)
     reset:SetPoint("LEFT",preview,"RIGHT",10,0)
     parent.cursor=parent.cursor+46
-    for _,setting in ipairs({{"width","窗口宽度",250,500},{"fontSize","文字大小",12,18},
-        {"backgroundTransparency","背景透明度（%）",0,100}}) do
+    for _,setting in ipairs({{"width",L["窗口宽度"],250,500},{"fontSize",L["文字大小"],12,18},
+        {"backgroundTransparency",L["背景透明度（%）"],0,100}}) do
         local key=setting[1]
         self:Range(parent,setting[2],function() return db[key] end,
             function(value) db[key]=value;results:Apply() end,setting[3],setting[4])
     end
 end
 function U:BuildLatency(parent)
-    self:Section(parent,"施法延迟容限")
-    self:Paragraph(parent,"控制技能队列窗口 SpellQueueWindow。数值范围 10～400 毫秒，客户端通常默认 400。这里只设置施法队列，不修改实际网络延迟。")
-    self:Check(parent,"保存并应用延迟容限",function() return K.db.latency.managed end,
+    self:Section(parent,L["施法延迟容限"])
+    self:Paragraph(parent,L["控制技能队列窗口 SpellQueueWindow。数值范围 10～400 毫秒，客户端通常默认 400。这里只设置施法队列，不修改实际网络延迟。"])
+    self:Check(parent,L["保存并应用延迟容限"],function() return K.db.latency.managed end,
         function(v) K.db.latency.managed=v;K.Latency:Apply();U:Refresh() end)
-    self:Check(parent,"按登录时职业／天赋选择",function() return K.db.latency.dynamic end,
+    self:Check(parent,L["按登录时职业／天赋选择"],function() return K.db.latency.dynamic end,
         function(v) K.db.latency.dynamic=v;K.Latency:Apply();U:Refresh() end)
-    local global=self:Range(parent,"通用值（毫秒）",function() return K.db.latency.manual end,
+    local global=self:Range(parent,L["通用值（毫秒）"],function() return K.db.latency.manual end,
         function(v) K.db.latency.manual=v;K.Latency:Apply() end,10,400)
-    self.refreshers[#self.refreshers+1]=function() enabled(global,K.db.latency.managed and not K.db.latency.dynamic) end
-    local network=button(parent,"填入世界延迟＋150",190,function()
+    self.refreshers[#self.refreshers+1]=function() global:SetAvailable(K.db.latency.managed and not K.db.latency.dynamic) end
+    local network=button(parent,L["填入世界延迟＋150"],190,function()
         K.db.latency.manual=K.Latency:FromNetwork();K.Latency:Apply();U:Refresh()
     end)
     network:SetPoint("TOPLEFT",12,-parent.cursor);parent.cursor=parent.cursor+46
     local status=self:Paragraph(parent,"",24)
     self.refreshers[#self.refreshers+1]=function()
-        local actual=K.CVars:Get("SpellQueueWindow") or "不可读取"
-        status:SetText("客户端当前值："..actual.." ms　"..(K.Latency.treeName and ("当前天赋："..K.Latency.treeName) or ""))
+        local actual=K.CVars:Get("SpellQueueWindow") or L["不可读取"]
+        status:SetText(L["客户端当前值："]..actual.." ms　"..(K.Latency.treeName and (L["当前天赋："]..L[K.Latency.treeName]) or ""))
     end
 end
 function U:BuildClasses(parent)
-    self:Section(parent,"各职业设置")
-    self:Paragraph(parent,"每个职业可选“通用”或“天赋”。只在角色登录时自动选择并应用；识别不到主要天赋时采用职业通用值。手动修改时即时生效。")
+    self:Section(parent,L["各职业设置"])
+    self:Paragraph(parent,L["每个职业可选“通用”或“天赋”。只在角色登录时自动选择并应用；识别不到主要天赋时采用职业通用值。手动修改时即时生效。"])
     K.Latency:Detect()
     for _,cl in ipairs(K.Latency.classes) do
         local settings=K.Latency:ClassSettings(cl.id)
         local y=parent.cursor
-        local label=font(parent,16);label:SetPoint("TOPLEFT",12,-y-6);label:SetText(cl.name)
-        local mode=button(parent,settings.mode=="talent" and "天赋" or "通用",88,function()
+        local label=font(parent,16);label:SetPoint("TOPLEFT",12,-y-6);label:SetText(L[cl.name])
+        local mode=button(parent,settings.mode=="talent" and L["天赋"] or L["通用"],88,function()
             settings.mode=settings.mode=="talent" and "general" or "talent"
             K.Latency:Apply();U:Refresh()
         end)
@@ -530,16 +463,16 @@ function U:BuildClasses(parent)
         local talentControls={}
         for i=1,#names do
             local width=math.min(200,620/math.max(3,#names))
-            local control=slider(parent,names[i],function() return settings.talents[i] or settings.general end,
+            local control=slider(parent,L[names[i]],function() return settings.talents[i] or settings.general end,
                 function(v) settings.talents[i]=v;K.Latency:Apply() end,10,400,1,width-12)
             control:SetPoint("TOPLEFT",12+(i-1)*width,-y-44)
             talentControls[#talentControls+1]=control
         end
-        local general=slider(parent,"该职业通用值",function() return settings.general end,
+        local general=slider(parent,L["该职业通用值"],function() return settings.general end,
                 function(v) settings.general=v;K.Latency:Apply() end,10,400,1,420)
         general:SetPoint("TOPLEFT",12,-y-44)
         self.refreshers[#self.refreshers+1]=function()
-            mode.label:SetText(settings.mode=="talent" and "天赋" or "通用")
+            mode.label:SetText(settings.mode=="talent" and L["天赋"] or L["通用"])
             general:SetShown(settings.mode~="talent")
             for _,control in ipairs(talentControls) do control:SetShown(settings.mode=="talent") end
         end

@@ -1,26 +1,27 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
 local C = {editors={}, history={}, oldSticky={}, buttons={}}
 K.Chat = C
 local fixed = {
-    {key="SAY",label="说",name="说话",color={1,1,1},command="/say "},
-    {key="YELL",label="喊",name="大喊",color={1,0,0},command="/yell "},
-    {key="PARTY",label="队",name="小队",color={0,.8,1},command="/p "},
-    {key="RAID",label="团",name="团队",color={1,.55,0},command="/ra "},
-    {key="INSTANCE_CHAT",label="副",name="副本",color={1,.55,0},command="/i "},
-    {key="GUILD",label="会",name="公会",color={0,1,0},command="/g "},
-    {key="BATTLEGROUND",label="战",name="战场",color={1,.2,.2},command="/i "},
+    {key="SAY",label=L["说"],name=L["说话"],color={1,1,1},command="/say "},
+    {key="YELL",label=L["喊"],name=L["大喊"],color={1,0,0},command="/yell "},
+    {key="PARTY",label=L["队"],name=L["小队"],color={0,.8,1},command="/p "},
+    {key="RAID",label=L["团"],name=L["团队"],color={1,.55,0},command="/ra "},
+    {key="INSTANCE_CHAT",label=L["副"],name=L["副本"],color={1,.55,0},command="/i "},
+    {key="GUILD",label=L["会"],name=L["公会"],color={0,1,0},command="/g "},
+    {key="BATTLEGROUND",label=L["战"],name=L["战场"],color={1,.2,.2},command="/i "},
 }
 local public = {
-    {key="WORLD",label="世",name="世界",color={0,1,0}},
-    {key="GENERAL",label="综",name="综合",color={.78,.61,.43}},
-    {key="TRADE",label="交",name="交易",color={.78,.61,.43}},
-    {key="LFG",label="寻",name="寻找组队",color={0,1,0}},
+    {key="WORLD",label=L["世"],name=L["世界"],color={0,1,0}},
+    {key="GENERAL",label=L["综"],name=L["综合"],color={.78,.61,.43}},
+    {key="TRADE",label=L["交"],name=L["交易"],color={.78,.61,.43}},
+    {key="LFG",label=L["寻"],name=L["寻找组队"],color={0,1,0}},
 }
 local defaultOrder={"SAY","YELL","PARTY","RAID","INSTANCE_CHAT","GUILD","WORLD",
     "BATTLEGROUND","GENERAL","TRADE","LFG","MACRO"}
-local macro={key="MACRO",label="宏",name="宏窗口",macro=true}
+local macro={key="MACRO",label=L["宏"],name=L["宏窗口"],macro=true}
 C.defaultOrder=defaultOrder
 C.fixed = fixed
 C.bigfootName = "大脚世界频道"
@@ -67,10 +68,10 @@ end
 local function publicKey(name)
     -- These are button aliases, not channel numbers: the same selection survives
     -- zoning and renumbering. PIG/private addon channels are never bar entries.
-    if name:find("大脚世界频道",1,true) or name=="世界" or name=="World" then return "WORLD" end
+    if name:find("大脚世界频道",1,true) or name=="BigFoot World" or name=="世界" or name=="World" then return "WORLD" end
     if name:match("^综合") or name:match("^綜合") or name:match("^General") then return "GENERAL" end
     if name:match("^交易") or name:match("^Trade") then return "TRADE" end
-    if name:match("^寻求组队") or name:match("^寻找组队") or name:match("^尋求組隊") or name:match("^LookingForGroup") then return "LFG" end
+    if name:match("^寻求组队") or name:match("^寻找组队") or name:match("^尋求組隊") or name:match("^LookingForGroup") or name:match("^Looking for Group") then return "LFG" end
 end
 function C:JoinedChannels()
     local result={}
@@ -273,20 +274,20 @@ local function tooltip(button)
     GameTooltip:SetOwner(button,"ANCHOR_TOP")
     local entry=button.channel
     GameTooltip:AddLine(entry.name,1,1,1)
-    if entry.macro then GameTooltip:AddLine("点击打开或关闭宏窗口。",.7,.75,.8)
+    if entry.macro then GameTooltip:AddLine(L["点击打开或关闭宏窗口。"],.7,.75,.8)
     else
         local command,channelName=quickCommand(entry)
         if command then
             if channelName then GameTooltip:AddLine(channelName,.7,.75,.8) end
-            GameTooltip:AddLine("点击选择频道并打开输入框。",.7,.75,.8)
+            GameTooltip:AddLine(L["点击选择频道并打开输入框。"],.7,.75,.8)
         else
-            GameTooltip:AddLine("当前未加入此频道或不在对应队伍中。",.7,.75,.8)
+            GameTooltip:AddLine(L["当前未加入此频道或不在对应队伍中。"],.7,.75,.8)
         end
     end
     GameTooltip:Show()
 end
 function C:OpenMacro()
-    if InCombatLockdown() then K:Print("请在脱战后打开宏窗口。");return false end
+    if InCombatLockdown() then K:Print(L["请在脱战后打开宏窗口。"]);return false end
     if not MacroFrame then
         if UIParentLoadAddOn then UIParentLoadAddOn("Blizzard_MacroUI")
         elseif C_AddOns and C_AddOns.LoadAddOn then C_AddOns.LoadAddOn("Blizzard_MacroUI") end
@@ -296,7 +297,7 @@ function C:OpenMacro()
     elseif ShowMacroFrame then ShowMacroFrame()
     elseif MacroFrame then
         if ShowUIPanel then ShowUIPanel(MacroFrame) else MacroFrame:Show() end
-    else K:Print("客户端未能加载宏窗口。");return false end
+    else K:Print(L["客户端未能加载宏窗口。"]);return false end
     return true
 end
 local function quickDraft()
@@ -312,10 +313,10 @@ end
 function C:QuickClick(entry)
     if entry.macro then return self:OpenMacro() end
     local command=quickCommand(entry)
-    if not command then K:Print("当前无法使用“"..entry.name.."”频道。");return false end
+    if not command then K:Print(L["当前无法使用“"]..entry.name..L["”频道。"]);return false end
     local open=ChatFrame_OpenChat or ChatFrameUtil and ChatFrameUtil.OpenChat
     if type(open)~="function" or not pcall(open,command..quickDraft()) then
-        K:Print("游戏当前无法打开聊天输入框。")
+        K:Print(L["游戏当前无法打开聊天输入框。"])
         return false
     end
     return true
@@ -336,8 +337,8 @@ local function barAction(parent,label,title,click,rightClick)
     button:SetScript("OnEnter",function(owner)
         GameTooltip:SetOwner(owner,"ANCHOR_TOP");GameTooltip:SetText(title)
         if rightClick then
-            GameTooltip:AddLine("左键：|cffe96373打本工具箱|r",1,1,1)
-            GameTooltip:AddLine("右键：|cff57c3ed工具箱|r",1,1,1)
+            GameTooltip:AddLine(L["左键：|cffe96373打本工具箱|r"],1,1,1)
+            GameTooltip:AddLine(L["右键：|cff57c3ed工具箱|r"],1,1,1)
         end
         GameTooltip:Show()
     end)
@@ -361,12 +362,6 @@ function C:RefreshBar()
         if K.Shout and K.Shout.window then K.Shout.window:Hide() end
         return
     end
-    self.bar:ClearAllPoints()
-    local x=K.chatOrigin.x+config.barX
-    local y=K.chatOrigin.y+config.barY
-    if config.barPosition=="INPUT" and ChatFrame1EditBox then
-        self.bar:SetPoint("BOTTOMLEFT",ChatFrame1EditBox,"TOPLEFT",x,y)
-    else self.bar:SetPoint("BOTTOMLEFT",ChatFrame1,"TOPLEFT",x,y) end
     local shown=0
     local width=K.Clamp(config.buttonSize,18,40)
     local spacing=K.Clamp(config.barSpacing,-8,15)
@@ -411,7 +406,7 @@ function C:RefreshBar()
         button:Show();nextX=nextX+buttonWidth+spacing
     end
     if not self.rollButton then
-        self.rollButton=barAction(self.bar,nil,"Roll 点详情",rollDice)
+        self.rollButton=barAction(self.bar,nil,L["Roll 点详情"],rollDice)
     end
     local iconSize=math.min(width,size+2)
     self.rollButton.icon:SetSize(iconSize,iconSize)

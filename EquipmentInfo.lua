@@ -1,11 +1,12 @@
+local L=select(2,...).L
 -- Equipment adapter. Inventory links, not normalized item links, own enchants.
 local _,A=...
-if not A.engine or A.shared then return end
+if not A.engine or (A.shared and GetLocale()~="enUS") then return end
 local K=A.engine
-local D={}
+local D=K.EquipmentInfo or {}
 K.EquipmentInfo=D
-D.slots={{1,"头部"},{2,"颈部"},{3,"肩部"},{5,"胸部"},{6,"腰部"},{7,"腿部"},{8,"脚部"},{9,"手腕"},
-    {10,"手部"},{11,"手指"},{12,"手指"},{13,"饰品"},{14,"饰品"},{15,"背部"},{16,"主手"},{17,"副手"},{18,"远程"}}
+D.slots={{1,L["头部"]},{2,L["颈部"]},{3,L["肩部"]},{5,L["胸部"]},{6,L["腰部"]},{7,L["腿部"]},{8,L["脚部"]},{9,L["手腕"]},
+    {10,L["手部"]},{11,L["手指"]},{12,L["手指"]},{13,L["饰品"]},{14,L["饰品"]},{15,L["背部"]},{16,L["主手"]},{17,L["副手"]},{18,L["远程"]}}
 function D.Call(fn,...)
     if type(fn)~="function" then return end
     local ok,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q=pcall(fn,...)
@@ -104,7 +105,7 @@ function D:Enchant(record)
     if result.state=="unknown" then
         local records=K.db.equipmentPanel.unknown
         local old=records[id]
-        local effect=record.effect or "未读取到附魔说明"
+        local effect=record.effect or L["未读取到附魔说明"]
         if not old or old.effect~=effect or old.slot~=record.slotName then
             records[id]={effect=effect,slot=record.slotName};result.recordChanged=true
         end
@@ -164,9 +165,9 @@ function D:InspectHeader(unit)
             specName,specIcon=text(value),asset(icon)
         end
     end
-    return {name=name and (name..(realm and " "..realm or "")) or "角色信息待读取",level=number(call(UnitLevel,unit)),
+    return {name=name and (name..(realm and " "..realm or "")) or L["角色信息待读取"],level=number(call(UnitLevel,unit)),
         class=text(class),className=text(className),ilevel=number(call(C_PaperDollInfo and C_PaperDollInfo.GetInspectItemLevel,unit)),
-        spec=specName or (complete and "未分配" or "未识别"),specIcon=specIcon}
+        spec=specName or (complete and L["未分配"] or L["未识别"]),specIcon=specIcon}
 end
 function D:Header(unit)
     if InCombatLockdown() then return self.header end
@@ -192,10 +193,10 @@ function D:Header(unit)
             specName=type(value)=="table" and K.Plain(value) and text(value.name) or text(value)
         end
     end
-    self.header={name=name and (name..(realm and " "..realm or "")) or (previous and previous.name) or "自己",
+    self.header={name=name and (name..(realm and " "..realm or "")) or (previous and previous.name) or L["自己"],
         level=number(call(UnitLevel,"player")) or (previous and previous.level),
         class=text(class) or (previous and previous.class),className=text(className) or (previous and previous.className),
-        ilevel=number(equipped),spec=specName or "未识别",specIcon=specIcon}
+        ilevel=number(equipped),spec=specName and L[specName] or L["未识别"],specIcon=specIcon}
     return self.header
 end
 function D:Source(id)
@@ -219,7 +220,7 @@ function D:UnknownText()
     local out={}
     for _,id in ipairs(ids) do
         local value=K.db.equipmentPanel.unknown[id]
-        out[#out+1]="附魔 ID "..id.." · "..(text(value.slot) or "装备").."\n"..(text(value.effect) or "说明待读取")
+        out[#out+1]=L["附魔 ID "]..id.." · "..(L[text(value.slot) or "装备"]).."\n"..(text(value.effect) or L["说明待读取"])
     end
-    return #out==0 and "暂无未知附魔。" or table.concat(out,"\n\n")
+    return #out==0 and L["暂无未知附魔。"] or table.concat(out,"\n\n")
 end

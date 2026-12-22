@@ -1,7 +1,8 @@
+local L=select(2,...).L
 local _,A=...
-if not A.engine or A.shared then return end
+if not A.engine or (A.shared and GetLocale()~="enUS") then return end
 local K=A.engine
-local Q={buttons={}}
+local Q=K.Shortcuts or {buttons={}}
 local lycheeName="LycheeGroupForever"
 K.Shortcuts=Q
 local normalColor,hoverColor={1,1,1,1},{.22,.82,.92,1}
@@ -28,20 +29,20 @@ end
 function Q:GroupFinder()
     load("Blizzard_GroupFinder_VanillaStyle")
     if invoke(ToggleGroupFinderFrame) or invoke(PVEFrame_ToggleFrame) or invoke(ToggleLFGParentFrame) then return true end
-    K:Print("当前客户端的队伍查找器尚不可用。");return false
+    K:Print(L["当前客户端的队伍查找器尚不可用。"]);return false
 end
 function Q:Meeting()
     local lycheeLoaded=load(lycheeName)
     if lycheeLoaded or installed(lycheeName) then
         if lycheeLoaded and invoke(SlashCmdList and SlashCmdList.LYCHEEGROUPFOREVER,"") then return true end
-        K:Print("荔枝组队打开失败，请检查插件和界面模块是否启用。");return false
+        K:Print(L["荔枝组队打开失败，请检查插件和界面模块是否启用。"]);return false
     end
     if load("MeetingStoneAutoMatch") then
         -- /jjh uses MEETINGSTONEAUTOMATCH since 0.6. Legacy versions use RAM.
         local commands=SlashCmdList
         if commands and (invoke(commands.MEETINGSTONEAUTOMATCH,"")
             or invoke(commands.RAM,"")) then return true end
-        K:Print("集合石打开失败，请检查 MeetingStoneAutoMatch 是否正常加载。");return false
+        K:Print(L["集合石打开失败，请检查 MeetingStoneAutoMatch 是否正常加载。"]);return false
     end
     for _,name in ipairs({"MeetingHorn","MeetingStone"}) do
         if load(name) then
@@ -62,12 +63,12 @@ end
 function Q:Journal()
     if not (DF_NS and type(DF_NS.Toggle)=="function") then load("DungeonsForever") end
     if DF_NS and invoke(DF_NS.Toggle) then return true end
-    K:Print("副本手册：请启用 DungeonsForever 插件。");return false
+    K:Print(L["副本手册：请启用 DungeonsForever 插件。"]);return false
 end
 function Q:Polestar()
     if not (_G.Polestar and type(_G.Polestar.ToggleHidden)=="function") then load("Polestar") end
     if _G.Polestar and invoke(_G.Polestar.ToggleHidden) then return true end
-    K:Print("请启用 Polestar 插件。");return false
+    K:Print(L["请启用 Polestar 插件。"]);return false
 end
 function Q:Create()
     if self.frame then return end
@@ -75,8 +76,8 @@ function Q:Create()
     self.frame=f;f:SetFrameStrata("MEDIUM");f:Hide()
     self.drag=K.Movers:Create("shortcuts",f,self,"KzzEUIEnhanceShortcutsMover")
     local entries={
-        {key="meeting",title="集结号",icon="Interface\\AddOns\\KzzEUIEnhance\\Media\\ShortcutMeeting"},
-        {key="journal",title="副本手册",icon="Interface\\AddOns\\KzzEUIEnhance\\Media\\ShortcutJournal"},
+        {key="meeting",title=L["集结号"],icon="Interface\\AddOns\\KzzEUIEnhance\\Media\\ShortcutMeeting"},
+        {key="journal",title=L["副本手册"],icon="Interface\\AddOns\\KzzEUIEnhance\\Media\\ShortcutJournal"},
     }
     for _,entry in ipairs(entries) do
         local b=CreateFrame("Button",nil,f)
@@ -95,10 +96,10 @@ function Q:Create()
         b:SetScript("OnEnter",function()
             b.hovered=true;b.label:SetTextColor(unpack(hoverColor))
             GameTooltip:SetOwner(b,"ANCHOR_BOTTOM");GameTooltip:SetText(entry.title)
-            local left=entry.key=="meeting" and (installed(lycheeName) and "荔枝组队" or "集合石") or entry.title
-            GameTooltip:AddLine("左："..left,1,1,1)
-            if entry.key=="meeting" then GameTooltip:AddLine("右：官方队伍查找器",1,1,1) end
-            if entry.key=="journal" then GameTooltip:AddLine("右：开关 Polestar",1,1,1) end
+            local left=entry.key=="meeting" and (installed(lycheeName) and L["荔枝组队"] or L["集合石"]) or entry.title
+            GameTooltip:AddLine(L["左："]..left,1,1,1)
+            if entry.key=="meeting" then GameTooltip:AddLine(L["右：官方队伍查找器"],1,1,1) end
+            if entry.key=="journal" then GameTooltip:AddLine(L["右：开关 Polestar"],1,1,1) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave",function()
@@ -143,4 +144,6 @@ function Q:ResetPosition()
     for _,key in ipairs({"point","relative","x","y"}) do K.db.shortcuts[key]=K.defaults.shortcuts[key] end
     self:Apply()
 end
+-- The Toolbox instance already owns the event subscriptions.
+if A.shared then return end
 K:RegisterModule("Shortcuts",nil,function() Q:Apply() end)

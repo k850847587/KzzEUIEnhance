@@ -1,3 +1,4 @@
+local L=select(2,...).L
 local addonName, A = ...
 
 local buffCasterCVar = "tooltipShowAuraCasterNames"
@@ -37,7 +38,7 @@ end
 
 local function openMacro()
     if InCombatLockdown() then
-        print(A.title .. "：脱战后可以打开宏窗口。")
+        print(A.title .. L["：脱战后可以打开宏窗口。"])
     elseif not (_G.MacroFrame and _G.MacroFrame:IsShown()) then
         if ShowMacroFrame then
             ShowMacroFrame()
@@ -61,8 +62,8 @@ local function buildPage(_, parent, y)
         }
     end
     local _, height = W:DualRow(parent, y, {
-        type = "toggle", text = "扩展宏编辑窗口",
-        tooltip = "扩大游戏宏窗口和正文输入区，宏图标随窗口宽度重新排列。",
+        type = "toggle", text = L["扩展宏编辑窗口"],
+        tooltip = L["扩大游戏宏窗口和正文输入区，宏图标随窗口宽度重新排列。"],
         getValue = function() return db.enabled end,
         setValue = function(value)
             db.enabled = value
@@ -71,12 +72,12 @@ local function buildPage(_, parent, y)
         end,
     })
     y = y - height
-    _, height = W:DualRow(parent, y, sizeControl("width", "窗口宽度"), sizeControl("height", "窗口高度"))
+    _, height = W:DualRow(parent, y, sizeControl("width", L["窗口宽度"]), sizeControl("height", L["窗口高度"]))
     y = y - height
     local fonts, order
     if eui.BuildFontDropdownData then fonts, order = eui.BuildFontDropdownData() end
     fonts, order = fonts or {}, order or { "__global" }
-    fonts.__global = { text = "跟随 Ellesmere 窗口字体" }
+    fonts.__global = { text = L["跟随 Ellesmere 窗口字体"] }
     if eui.LOCALE_FONT_FALLBACK and eui.EXPRESSWAY_FORCED_KEY then
         local latinOnly = eui.EXPRESSWAY_FORCED_KEY
         fonts[latinOnly] = nil
@@ -85,14 +86,14 @@ local function buildPage(_, parent, y)
         end
     end
     _, height = W:DualRow(parent, y, {
-        type = "dropdown", text = "页签字体", values = fonts, order = order,
-        tooltip = "同时调整通用宏和角色专用宏页签的字体。",
+        type = "dropdown", text = L["页签字体"], values = fonts, order = order,
+        tooltip = L["同时调整通用宏和角色专用宏页签的字体。"],
         getValue = function() return fonts[db.tabFont] and db.tabFont or "__global" end,
         setValue = function(value) db.tabFont = value; A.QueueLayout() end,
         disabled = function() return not db.enabled end,
-    }, sizeControl("tabFontSize", "页签字号"))
+    }, sizeControl("tabFontSize", L["页签字号"]))
     y = y - height
-    _, height = W:WideDualButton(parent, "打开宏窗口", "恢复默认尺寸", y, openMacro, function()
+    _, height = W:WideDualButton(parent, L["打开宏窗口"], L["恢复默认尺寸"], y, openMacro, function()
         db.width = A.dimensions.width.default
         db.height = A.dimensions.height.default
         A.QueueLayout()
@@ -103,16 +104,16 @@ end
 
 local function buildAuraPage(_, parent, y)
     local _, height = EllesmereUI.Widgets:DualRow(parent, y, {
-        type = "toggle", text = "显示 Buff 提供者",
-        tooltip = "鼠标指向 Buff 图标时，在客户端光环提示框中显示施放者。",
+        type = "toggle", text = L["显示 Buff 提供者"],
+        tooltip = L["鼠标指向 Buff 图标时，在客户端光环提示框中显示施放者。"],
         disabled = function() return getBuffProviderSetting() == nil end,
-        disabledTooltip = "需要客户端支持显示施放者。",
+        disabledTooltip = L["需要客户端支持显示施放者。"],
         getValue = function() return getBuffProviderSetting() == "1" end,
         setValue = function(value)
             if setBuffProviderShown(value) then
                 auraSettings().showBuffProvider = value
             else
-                print(A.title .. "  当前无法更改 Buff 提供者显示。")
+                print(A.title .. L["  当前无法更改 Buff 提供者显示。"])
                 EllesmereUI:RefreshPage()
             end
         end,
@@ -123,8 +124,8 @@ end
 local function buildDataBarPage(_, parent, y)
     local db = A.DataBarSettings()
     local _, height = EllesmereUI.Widgets:DualRow(parent, y, {
-        type = "toggle", text = "点击耐久度打开人物属性",
-        tooltip = "左键点击数据条上的铁砧或耐久度百分比，打开或关闭人物属性。战斗中重载界面后，首次绑定会等到脱战。",
+        type = "toggle", text = L["点击耐久度打开人物属性"],
+        tooltip = L["左键点击数据条上的铁砧或耐久度百分比，打开或关闭人物属性。战斗中重载界面后，首次绑定会等到脱战。"],
         getValue = function() return db.durabilityClick end,
         setValue = function(value)
             db.durabilityClick = value
@@ -141,19 +142,19 @@ local function register()
     local modules = {
         {
             key = "Macros", title = A.page, pages = {A.page},
-            description = "调整宏编辑窗口大小、图标样式和页签字体。",
+            description = L["调整宏编辑窗口大小、图标样式和页签字体。"],
             buildPage = buildPage, searchPrebuild = false,
         },
     }
     if eui.IS_FOREVER then
         modules[#modules + 1] = {
-            key = "Auras", title = "光环优化", pages = {"光环优化"},
-            description = "控制增益提示框里的施放者显示。",
+            key = "Auras", title = L["光环优化"], pages = {L["光环优化"]},
+            description = L["控制增益提示框里的施放者显示。"],
             buildPage = buildAuraPage, searchPrebuild = false,
         }
         modules[#modules + 1] = {
-            key = "DataBars", title = "数据条", pages = {"数据条"},
-            description = "为 EllesmereUI 数据条添加人物属性快捷入口。",
+            key = "DataBars", title = L["数据条"], pages = {L["数据条"]},
+            description = L["为 EllesmereUI 数据条添加人物属性快捷入口。"],
             buildPage = buildDataBarPage, searchPrebuild = false,
         }
     end
@@ -181,8 +182,8 @@ end)
 SLASH_KZZEUIENHANCE1 = "/kzzeui"
 SlashCmdList.KZZEUIENHANCE = function()
     if InCombatLockdown() then
-        print(A.title .. "：脱战后可以打开设置。")
+        print(A.title .. L["：脱战后可以打开设置。"])
     elseif not register() or not EllesmereUI.OpenPlugin(addonName, "Macros", A.page) then
-        print(A.title .. "：当前 EllesmereUI 未提供插件设置入口。")
+        print(A.title .. L["：当前 EllesmereUI 未提供插件设置入口。"])
     end
 end

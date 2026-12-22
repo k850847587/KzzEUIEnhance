@@ -1,17 +1,21 @@
+local L=select(2,...).L
 local _,A=...
-if not A.engine or A.shared then return end
+if not A.engine or (A.shared and GetLocale()~="enUS") then return end
 local K=A.engine
-local P={}
+local P=A.shared and getmetatable(K.EquipmentPanel).__index or {}
 local function instance(inspect)
     return setmetatable({rows={},records={},pending={},requested={},bound={},foreign={},foreignHooks={},isInspect=inspect,
         hostName=inspect and "InspectFrame" or "CharacterFrame",pageName=inspect and "InspectPaperDollFrame" or "PaperDollFrame",
         timerKey=inspect and "equipment-inspect" or "equipment-panel"}, {__index=P})
 end
-local M=instance(false);M.inspect=instance(true)
-M.comparison=instance(false);M.comparison.isComparison=true
-M.comparison.hostName,M.comparison.pageName="InspectFrame","InspectPaperDollFrame"
-M.comparison.anchorPanel=M.inspect;M.inspect.comparisonView=M.comparison
-K.EquipmentPanel=M
+local M=K.EquipmentPanel
+if not M then
+    M=instance(false);M.inspect=instance(true)
+    M.comparison=instance(false);M.comparison.isComparison=true
+    M.comparison.hostName,M.comparison.pageName="InspectFrame","InspectPaperDollFrame"
+    M.comparison.anchorPanel=M.inspect;M.inspect.comparisonView=M.comparison
+    K.EquipmentPanel=M
+end
 local D=K.EquipmentInfo
 local call,number,text=D.Call,D.Number,D.Text
 local enchantedIcon=136243 -- Interface\\Icons\\Trade_Engineering, shared gear marker.
@@ -122,26 +126,26 @@ function P:Tooltip(row,enchant)
     if self.isInspect and not InCombatLockdown() and not self:InspectCurrent() then return end
     GameTooltip:SetOwner(enchant and row.enchant or row.link,"ANCHOR_RIGHT")
     GameTooltip:ClearLines()
-    if not data.id then GameTooltip:AddLine("装备信息暂不可读取",.7,.7,.7);GameTooltip:Show();return end
+    if not data.id then GameTooltip:AddLine(L["装备信息暂不可读取"],.7,.7,.7);GameTooltip:Show();return end
     if InCombatLockdown() then
-        GameTooltip:AddLine(data.name or "装备信息",color(data.quality))
+        GameTooltip:AddLine(data.name or L["装备信息"],color(data.quality))
         if enchant and data.effect then GameTooltip:AddLine(data.effect,1,.82,0,true) end
     elseif enchant then
         local e=data.enchant
         if not e then return end
-        if e.state=="missing" then GameTooltip:AddLine(data.slotName.."未附魔",1,.3,.3)
-        elseif e.state=="pending" then GameTooltip:AddLine("附魔信息待读取",.7,.7,.7)
+        if e.state=="missing" then GameTooltip:AddLine(data.slotName..L["未附魔"],1,.3,.3)
+        elseif e.state=="pending" then GameTooltip:AddLine(L["附魔信息待读取"],.7,.7,.7)
         else
             local shown
             if e.spell and GameTooltip.SetSpellByID then shown=pcall(GameTooltip.SetSpellByID,GameTooltip,e.spell)
             elseif e.item and GameTooltip.SetItemByID then shown=pcall(GameTooltip.SetItemByID,GameTooltip,e.item) end
-            if not shown then GameTooltip:AddLine(e.name or (e.state=="unknown" and "未知附魔" or "装备附魔"),1,.82,0) end
+            if not shown then GameTooltip:AddLine(e.name or (e.state=="unknown" and L["未知附魔"] or L["装备附魔"]),1,.82,0) end
             if data.effect then GameTooltip:AddLine(data.effect,0,1,.3,true) end
-            GameTooltip:AddLine("附魔 ID："..e.id,.7,.7,.7)
-            if e.spell then GameTooltip:AddLine("法术 ID："..e.spell,.7,.7,.7) end
+            GameTooltip:AddLine(L["附魔 ID："]..e.id,.7,.7,.7)
+            if e.spell then GameTooltip:AddLine(L["法术 ID："]..e.spell,.7,.7,.7) end
             if e.item and K.db.equipmentPanel.sources then
                 local source=D:Source(e.item)
-                if source then GameTooltip:AddLine("来源："..source,.6,.85,1,true) end
+                if source then GameTooltip:AddLine(L["来源："]..source,.6,.85,1,true) end
             end
         end
     else
@@ -149,7 +153,7 @@ function P:Tooltip(row,enchant)
         if not shown and data.link then pcall(GameTooltip.SetHyperlink,GameTooltip,data.link) end
         if K.db.equipmentPanel.sources then
             local source=D:Source(data.id)
-            GameTooltip:AddLine("来源："..(source or "暂无来源资料"),.6,.85,1,true)
+            GameTooltip:AddLine(L["来源："]..(source or L["暂无来源资料"]),.6,.85,1,true)
         end
     end
     GameTooltip:Show()
@@ -257,12 +261,12 @@ function P:Layout()
 end
 function P:Paint()
     if not self.window then return end
-    local h=self.header or {name=self.isComparison and "自己" or "装备信息",spec=self.isInspect and "待读取" or "待脱战读取"}
+    local h=self.header or {name=self.isComparison and L["自己"] or L["装备信息"],spec=self.isInspect and L["待读取"] or L["待脱战读取"]}
     local class=h.class and ((CUSTOM_CLASS_COLORS and CUSTOM_CLASS_COLORS[h.class]) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[h.class]))
     self.name:SetText(h.name..(h.level and " ("..h.level..")" or ""))
     self.name:SetTextColor(class and class.r or 1,class and class.g or .82,class and class.b or 0)
-    self.level:SetText("|cffffff00装等：|r"..(h.ilevel and string.format("%.2f",h.ilevel) or "—"))
-    self.spec:SetText("|cffffff00专精：|r"..h.spec)
+    self.level:SetText(L["|cffffff00装等：|r"]..(h.ilevel and string.format("%.2f",h.ilevel) or "—"))
+    self.spec:SetText(L["|cffffff00专精：|r"]..h.spec)
     self.specIcon:SetShown(h.specIcon~=nil);if h.specIcon then self.specIcon:SetTexture(h.specIcon) end
     local coords=h.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[h.class]
     self.classIcon:SetShown(coords~=nil);if coords then self.classIcon:SetTexCoord(unpack(coords)) end
@@ -287,7 +291,7 @@ function P:Paint()
         self:PlaceRow(row)
         if data and data.set and not seen[data.set] then seen[data.set]=true;sets[#sets+1]=data.set end
     end
-    self.footer:SetText("套装："..(self.isInspect and not self.header and "—" or #sets>0 and table.concat(sets,"，") or "无"))
+    self.footer:SetText(L["套装："]..(self.isInspect and not self.header and "—" or #sets>0 and table.concat(sets,L["，"]) or L["无"]))
 end
 local inspectIdentityEvents={"PLAYER_TARGET_CHANGED","GROUP_ROSTER_UPDATE"}
 function P:ReadInspectIdentity()
@@ -501,4 +505,6 @@ function P:Apply()
     self:MigrateDefaults();self:ApplyPanel()
     if self.inspect then self.inspect:ApplyPanel() end
 end
+-- The Toolbox instance already owns the event subscriptions.
+if A.shared then return end
 K:RegisterModule("EquipmentPanel",nil,function() M:Apply() end)

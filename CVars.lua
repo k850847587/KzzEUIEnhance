@@ -1,19 +1,20 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
 local V={pending={},descriptors={}}
 K.CVars=V
 V.ease={
-    {name="alwaysCompareItems",title="自动比较装备",description="查看装备提示时自动与当前装备比较。",on="1",off="0"},
-    {name="chatClassColorOverride",title="聊天姓名使用职业颜色",description="在聊天栏中按职业显示玩家姓名。",on="0",off="1",effect="chatColors"},
-    {name="lootUnderMouse",title="拾取窗口跟随鼠标",on="1",off="0"},
-    {name="instantQuestText",title="任务文字立即显示",on="1",off="0"},
-    {name="threatShowNumeric",title="显示仇恨数值",on="1",off="0"},
-    {name="showTargetCastbar",title="显示目标施法条",on="1",off="0"},
-    {name="showDynamicBuffSize",title="放大自己施放的目标光环",description="用于暴雪目标框体；自定义单位框体由对应插件控制。",on="1",off="0"},
-    {name="autoLootDefault",title="默认自动拾取",on="1",off="0"},
-    {name="autoLootRate",title="加快拾取速度",description="参考 PIG，将自动拾取间隔设为 0；关闭时恢复客户端默认间隔。需要自动拾取生效，按住自动拾取切换键仍可手动拾取。",on="0",off="150",defaultOff=true},
-    {name="AutoPushSpellToActionBar",title="禁止技能自动加入动作条",description="禁止将新学技能和切换天赋获得的技能自动加入空动作条格子；取消勾选恢复自动添加。",on="0",off="1"},
+    {name="alwaysCompareItems",title=L["自动比较装备"],description=L["查看装备提示时自动与当前装备比较。"],on="1",off="0"},
+    {name="chatClassColorOverride",title=L["聊天姓名使用职业颜色"],description=L["在聊天栏中按职业显示玩家姓名。"],on="0",off="1",effect="chatColors"},
+    {name="lootUnderMouse",title=L["拾取窗口跟随鼠标"],on="1",off="0"},
+    {name="instantQuestText",title=L["任务文字立即显示"],on="1",off="0"},
+    {name="threatShowNumeric",title=L["显示仇恨数值"],on="1",off="0"},
+    {name="showTargetCastbar",title=L["显示目标施法条"],on="1",off="0"},
+    {name="showDynamicBuffSize",title=L["放大自己施放的目标光环"],description=L["用于暴雪目标框体；自定义单位框体由对应插件控制。"],on="1",off="0"},
+    {name="autoLootDefault",title=L["默认自动拾取"],on="1",off="0"},
+    {name="autoLootRate",title=L["加快拾取速度"],description=L["参考 PIG，将自动拾取间隔设为 0；关闭时恢复客户端默认间隔。需要自动拾取生效，按住自动拾取切换键仍可手动拾取。"],on="0",off="150",defaultOff=true},
+    {name="AutoPushSpellToActionBar",title=L["禁止技能自动加入动作条"],description=L["禁止将新学技能和切换天赋获得的技能自动加入空动作条格子；取消勾选恢复自动添加。"],on="0",off="1"},
 }
 for _,d in ipairs(V.ease) do V.descriptors[d.name]=d end
 local getCVar=C_CVar and C_CVar.GetCVar or GetCVar
@@ -42,20 +43,20 @@ function V:Effect(name)
     end
 end
 function V:Write(name,value,quiet,force)
-    if not self:Supported(name) or not setCVar then return false,"客户端未提供该 CVar" end
+    if not self:Supported(name) or not setCVar then return false,L["客户端未提供该 CVar"] end
     value=tostring(value)
-    if InCombatLockdown() then self.pending[name]=value;return true,"脱战后应用" end
+    if InCombatLockdown() then self.pending[name]=value;return true,L["脱战后应用"] end
     if force or self:Get(name)~=value then
         local ok,result=pcall(setCVar,name,value)
         if not ok or result==false then
-            if not quiet then K:Print(name.." 未生效："..K.Text(result)) end
+            if not quiet then K:Print(name..L[" 未生效："]..K.Text(result)) end
             return false,result
         end
     end
     self:Effect(name)
     local actual=self:Get(name)
     local accepted=actual==value or tonumber(actual) and tonumber(actual)==tonumber(value)
-    if not accepted and not quiet then K:Print(name.." 当前值为 "..K.Text(actual).."，客户端可能限制了此设置。") end
+    if not accepted and not quiet then K:Print(name..L[" 当前值为 "]..K.Text(actual)..L["，客户端可能限制了此设置。"]) end
     K:Signal("CVAR",name)
     return accepted,actual
 end
@@ -115,15 +116,15 @@ end
 local T={}
 K.Latency=T
 T.classes={
-    {id=1,token="WARRIOR",name="战士",trees={"武器","狂怒","防护"}},
-    {id=2,token="PALADIN",name="圣骑士",trees={"神圣","防护","惩戒"}},
-    {id=3,token="HUNTER",name="猎人",trees={"野兽控制","射击","生存"}},
-    {id=4,token="ROGUE",name="潜行者",trees={"刺杀","战斗","敏锐"}},
-    {id=5,token="PRIEST",name="牧师",trees={"戒律","神圣","暗影"}},
-    {id=7,token="SHAMAN",name="萨满",trees={"元素","增强","恢复"}},
-    {id=8,token="MAGE",name="法师",trees={"奥术","火焰","冰霜"}},
-    {id=9,token="WARLOCK",name="术士",trees={"痛苦","恶魔学识","毁灭"}},
-    {id=11,token="DRUID",name="德鲁伊",trees={"平衡","野性战斗","恢复"}},
+    {id=1,token="WARRIOR",name=L["战士"],trees={L["武器"],L["狂怒"],L["防护"]}},
+    {id=2,token="PALADIN",name=L["圣骑士"],trees={L["神圣"],L["防护"],L["惩戒"]}},
+    {id=3,token="HUNTER",name=L["猎人"],trees={L["野兽控制"],L["射击"],L["生存"]}},
+    {id=4,token="ROGUE",name=L["潜行者"],trees={L["刺杀"],L["战斗"],L["敏锐"]}},
+    {id=5,token="PRIEST",name=L["牧师"],trees={L["戒律"],L["神圣"],L["暗影"]}},
+    {id=7,token="SHAMAN",name=L["萨满"],trees={L["元素"],L["增强"],L["恢复"]}},
+    {id=8,token="MAGE",name=L["法师"],trees={L["奥术"],L["火焰"],L["冰霜"]}},
+    {id=9,token="WARLOCK",name=L["术士"],trees={L["痛苦"],L["恶魔学识"],L["毁灭"]}},
+    {id=11,token="DRUID",name=L["德鲁伊"],trees={L["平衡"],L["野性战斗"],L["恢复"]}},
 }
 function T:ClassSettings(id)
     local settings=K.db.latency.classes[id]
@@ -197,22 +198,22 @@ end
 local G={pending={}}
 K.GameSettings=G
 G.catalog={
-    ["alwaysCompareItems"]={["category"]="interface",["default"]=1,["description"]="鼠标悬停在装备上时自动对比属性",["name"]="装备自动对比",["type"]="toggle"},
-    ["cameraDistanceMaxZoomFactor"]={["category"]="camera",["default"]=3.4,["description"]="控制镜头的最大缩放距离",["max"]=3.4,["min"]=1,["name"]="最远视距",["step"]=0.1,["type"]="range"},
-    ["chatClassColorOverride"]={["category"]="interface",["default"]=0,["description"]="在聊天框中显示职业颜色",["invert"]=true,["name"]="聊天框职业色",["type"]="toggle"},
-    ["contentTrackingFilter"]={["category"]="interface",["default"]=1,["description"]="在世界地图上显示追踪的物品。",["name"]="追踪的物品",["type"]="toggle"},
-    ["equipmentManager"]={["category"]="interface",["default"]=1,["description"]="启用系统自带的装备管理功能",["name"]="装备管理",["type"]="toggle"},
-    ["ffxDeath"]={["category"]="effects",["default"]=0,["description"]="角色死亡时的视觉特效",["name"]="死亡特效",["type"]="toggle"},
-    ["ffxGlow"]={["category"]="effects",["default"]=0,["description"]="全屏幕的光晕效果",["name"]="全屏幕泛光",["type"]="toggle"},
-    ["floatingCombatTextCombatDamage"]={["category"]="combat",["default"]=1,["description"]="显示战斗伤害数字",["name"]="伤害数字",["type"]="toggle"},
-    ["questPOI"]={["category"]="interface",["default"]=1,["description"]="在世界地图上显示任务目标。",["name"]="任务目标",["type"]="toggle"},
-    ["showDungeonEntrancesOnMap"]={["category"]="interface",["default"]=1,["description"]="在世界地图上显示副本入口。",["name"]="副本入口",["type"]="toggle"},
-    ["showQuestDifficultyColor"]={["category"]="interface",["default"]=1,["description"]="按任务难度显示任务标题颜色。",["name"]="任务难度颜色",["type"]="toggle"},
-    ["spellActivationOverlayOpacity"]={["category"]="combat",["default"]=0,["description"]="控制法术触发提示（如冰冷手指、节能施法等）的透明度",["max"]=1,["min"]=0,["name"]="法术警报透明度",["step"]=0.1,["type"]="range"},
-    ["violenceLevel"]={["category"]="effects",["default"]=2,["description"]="血液和暴力效果的强度",["max"]=5,["min"]=0,["name"]="暴力等级",["optionNames"]={"无","最小","低","中","高","最大"},["step"]=1,["type"]="range"},
-    ["weatherdensity"]={["category"]="environment",["default"]=1,["description"]="天气效果的密度和强度",["max"]=3,["min"]=0,["name"]="天气密度",["optionNames"]={"关闭","低","中","高"},["step"]=1,["type"]="range"},
-    ["worldMapShowCursorCoords"]={["category"]="interface",["default"]=1,["description"]="在系统大地图上显示鼠标指向位置的坐标。",["name"]="大地图鼠标坐标",["type"]="toggle"},
-    ["worldMapShowPlayerCoords"]={["category"]="interface",["default"]=1,["description"]="在系统大地图上显示玩家位置坐标。",["name"]="大地图玩家坐标",["type"]="toggle"},
+    ["alwaysCompareItems"]={["category"]="interface",["default"]=1,["description"]=L["鼠标悬停在装备上时自动对比属性"],["name"]=L["装备自动对比"],["type"]="toggle"},
+    ["cameraDistanceMaxZoomFactor"]={["category"]="camera",["default"]=3.4,["description"]=L["控制镜头的最大缩放距离"],["max"]=3.4,["min"]=1,["name"]=L["最远视距"],["step"]=0.1,["type"]="range"},
+    ["chatClassColorOverride"]={["category"]="interface",["default"]=0,["description"]=L["在聊天框中显示职业颜色"],["invert"]=true,["name"]=L["聊天框职业色"],["type"]="toggle"},
+    ["contentTrackingFilter"]={["category"]="interface",["default"]=1,["description"]=L["在世界地图上显示追踪的物品。"],["name"]=L["追踪的物品"],["type"]="toggle"},
+    ["equipmentManager"]={["category"]="interface",["default"]=1,["description"]=L["启用系统自带的装备管理功能"],["name"]=L["装备管理"],["type"]="toggle"},
+    ["ffxDeath"]={["category"]="effects",["default"]=0,["description"]=L["角色死亡时的视觉特效"],["name"]=L["死亡特效"],["type"]="toggle"},
+    ["ffxGlow"]={["category"]="effects",["default"]=0,["description"]=L["全屏幕的光晕效果"],["name"]=L["全屏幕泛光"],["type"]="toggle"},
+    ["floatingCombatTextCombatDamage"]={["category"]="combat",["default"]=1,["description"]=L["显示战斗伤害数字"],["name"]=L["伤害数字"],["type"]="toggle"},
+    ["questPOI"]={["category"]="interface",["default"]=1,["description"]=L["在世界地图上显示任务目标。"],["name"]=L["任务目标"],["type"]="toggle"},
+    ["showDungeonEntrancesOnMap"]={["category"]="interface",["default"]=1,["description"]=L["在世界地图上显示副本入口。"],["name"]=L["副本入口"],["type"]="toggle"},
+    ["showQuestDifficultyColor"]={["category"]="interface",["default"]=1,["description"]=L["按任务难度显示任务标题颜色。"],["name"]=L["任务难度颜色"],["type"]="toggle"},
+    ["spellActivationOverlayOpacity"]={["category"]="combat",["default"]=0,["description"]=L["控制法术触发提示（如冰冷手指、节能施法等）的透明度"],["max"]=1,["min"]=0,["name"]=L["法术警报透明度"],["step"]=0.1,["type"]="range"},
+    ["violenceLevel"]={["category"]="effects",["default"]=2,["description"]=L["血液和暴力效果的强度"],["max"]=5,["min"]=0,["name"]=L["暴力等级"],["optionNames"]={L["无"],L["最小"],L["低"],L["中"],L["高"],L["最大"]},["step"]=1,["type"]="range"},
+    ["weatherdensity"]={["category"]="environment",["default"]=1,["description"]=L["天气效果的密度和强度"],["max"]=3,["min"]=0,["name"]=L["天气密度"],["optionNames"]={L["关闭"],L["低"],L["中"],L["高"]},["step"]=1,["type"]="range"},
+    ["worldMapShowCursorCoords"]={["category"]="interface",["default"]=1,["description"]=L["在系统大地图上显示鼠标指向位置的坐标。"],["name"]=L["大地图鼠标坐标"],["type"]="toggle"},
+    ["worldMapShowPlayerCoords"]={["category"]="interface",["default"]=1,["description"]=L["在系统大地图上显示玩家位置坐标。"],["name"]=L["大地图玩家坐标"],["type"]="toggle"},
 }
 local function safeCall(fn,...)
     if type(fn)~="function" then return end
@@ -286,7 +287,7 @@ function G:DisableProfiler()
     end
     local ok=V:Write("addonProfilerEnabled","0",true)
     local disabled=ok and self:ProfilerEnabled()==false
-    if disabled and self:Profile().notifyAddonProfiler then K:Print("暴雪插件性能分析已关闭") end
+    if disabled and self:Profile().notifyAddonProfiler then K:Print(L["暴雪插件性能分析已关闭"]) end
     return disabled
 end
 function G:RepairDeathRecap(force)
@@ -324,7 +325,7 @@ function G:ApplyCurrent(fromLogin)
         if not self.catalog[name] and V.descriptors[name] then apply(name,value) end
     end
     self:RepairDeathRecap(false);self:DisableProfiler()
-    if self:Profile().notifyOnApply then K:Print("已应用 "..count.." 项游戏设置") end
+    if self:Profile().notifyOnApply then K:Print(L["已应用 "]..count..L[" 项游戏设置"]) end
     K:Signal("SETTINGS");return count
 end
 function G:RestorePreset()

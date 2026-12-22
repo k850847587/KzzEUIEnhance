@@ -1,11 +1,12 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
 local M={controllers={},definitions={
-    {key="shortcuts",module="Shortcuts",title="快捷按钮"},
-    {key="reminderIcons",module="ExperienceBuffs",title="Buff 提醒图标",section="icons"},
-    {key="experienceBars",module="ExperienceBuffs",title="经验 Buff 进度条",section="bars"},
-    {key="lootRollResults",module="LootRollResults",title="掷骰结果"},
+    {key="shortcuts",module="Shortcuts",title=L["快捷按钮"]},
+    {key="reminderIcons",module="ExperienceBuffs",title=L["Buff 提醒图标"],section="icons"},
+    {key="experienceBars",module="ExperienceBuffs",title=L["经验 Buff 进度条"],section="bars"},
+    {key="lootRollResults",module="LootRollResults",title=L["掷骰结果"]},
 }}
 K.Movers=M
 local definitions={}
@@ -159,9 +160,9 @@ end
 function M:SetCoordinates(x,y)
     local c=self.controllers[self.selected]
     x,y=K.Number(x),K.Number(y)
-    if not self:IsEditing() or not c then return false,"请先选中一个框体。" end
+    if not self:IsEditing() or not c then return false,L["请先选中一个框体。"] end
     if not x or not y or x~=x or y~=y or math.abs(x)==math.huge or math.abs(y)==math.huge then
-        return false,"请输入有效的 X、Y 坐标。"
+        return false,L["请输入有效的 X、Y 坐标。"]
     end
     c:Finish()
     local db=c.getDB()
@@ -198,7 +199,7 @@ function M:RefreshDisplays()
     end
 end
 function M:OpenEditor()
-    if not K:CanConfigure() then K:Print("请在脱战后编辑 UI。");return false end
+    if not K:CanConfigure() then K:Print(L["请在脱战后编辑 UI。"]);return false end
     if self.editing then return true end
     K.UI:CreateEditor()
     self.returnPage=K.UI.current or "chat"

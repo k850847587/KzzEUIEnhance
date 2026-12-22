@@ -1,3 +1,4 @@
+local L=select(2,...).L
 local _,A=...
 if not A.engine or A.shared then return end
 local K=A.engine
@@ -5,8 +6,8 @@ local G={warnings={},inField=false}
 K.GatheringTracking=G
 
 local professions={
-    [186]={key="mining",label="采矿"},
-    [182]={key="herbalism",label="草药"},
+    [186]={key="mining",label=L["采矿"]},
+    [182]={key="herbalism",label=L["草药"]},
 }
 local trackers={[2580]=186,[2383]=182}
 local scopeEvents={
@@ -223,7 +224,6 @@ end
 function P:Refresh()
     local settings=K.db.professionCooldowns
     local warnings,due={},nil
-    local wasEligible=self.eligible
     self.eligible=false
     if (settings.arcanite or settings.saltShaker) and canShowOtherReminders() then
         local ranks=K:ProfessionRanks(watchedSkills)
@@ -231,17 +231,17 @@ function P:Refresh()
         if settings.arcanite and (ranks[transmute.skill] or 0)>=transmute.rank and learnedTransmute() then
             self.eligible=true
             local left=transmuteCooldown(now)
-            if left==0 then warnings.arcanite={label="奥金"}
+            if left==0 then warnings.arcanite={label=L["奥金"]}
             elseif left and left>0 then due=now+left+.2 end
         end
         if settings.saltShaker and (ranks[shaker.skill] or 0)>=shaker.rank then
             self.eligible=true
             local count=number(read(C_Item and C_Item.GetItemCount or GetItemCount,shaker.item,false,false,false,false))
             if count==0 then
-                warnings.saltShaker={label="筛盐",badge="缺"}
+                warnings.saltShaker={label=L["筛盐"],badge=L["缺"]}
             elseif count and count>0 then
                 local left=shakerCooldown(now)
-                if left==0 then warnings.saltShaker={label="筛盐"}
+                if left==0 then warnings.saltShaker={label=L["筛盐"]}
                 elseif left and left>0 then
                     local ends=now+left+.2
                     due=math.min(due or ends,ends)
@@ -249,14 +249,8 @@ function P:Refresh()
             end
         end
     end
-    local previous=self.warnings
     self.warnings=warnings
     self:Schedule(due)
-    local oldSalt,newSalt=previous.saltShaker,warnings.saltShaker
-    if wasEligible~=self.eligible or (previous.arcanite~=nil)~=(warnings.arcanite~=nil)
-        or (oldSalt~=nil)~=(newSalt~=nil) or (oldSalt and oldSalt.badge)~=(newSalt and newSalt.badge) then
-        K.ExperienceBuffs:UpdateIcons()
-    end
 end
 
 function P:Event(event,unit,_,spell)

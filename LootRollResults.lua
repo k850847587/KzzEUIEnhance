@@ -1,25 +1,26 @@
+local L=select(2,...).L
 local _,A=...
-if not A.engine or A.shared then return end
+if not A.engine or (A.shared and GetLocale()~="enUS") then return end
 local K=A.engine
-local S={queue={},visibleRows={}}
+local S=K.LootRollResults or {queue={},visibleRows={}}
 K.LootRollResults=S
 
 local solid="Interface\\Buttons\\WHITE8X8"
 local rowHeight,visibleLimit=22,5
 local options={
-    need={"需求",.52,.84,.48},greed={"贪婪",.9,.72,.34},pass={"放弃",.6,.6,.62},
-    transmog={"幻化",.76,.53,.93},disenchant={"分解",.55,.75,.96},
-    waiting={"待选择",.62,.62,.64},
+    need={L["需求"],.52,.84,.48},greed={L["贪婪"],.9,.72,.34},pass={L["放弃"],.6,.6,.62},
+    transmog={L["幻化"],.76,.53,.93},disenchant={L["分解"],.55,.75,.96},
+    waiting={L["待选择"],.62,.62,.64},
 }
 
 local sample={
-    preview=true,name="无尽黑暗之刃",quality=4,icon="Interface\\Icons\\INV_Sword_09",winner="队友一",
+    preview=true,name=L["无尽黑暗之刃"],quality=4,icon="Interface\\Icons\\INV_Sword_09",winner=L["队友一"],
     rows={
-        {name="队友一",choice="need",roll=98,winner=true},
-        {name="队友二",choice="need",roll=75},
-        {name="队友三",choice="greed",roll=89},
-        {name="队友四",choice="greed",roll=42},
-        {name="队友五",choice="pass"},{name="队友六",choice="waiting"},
+        {name=L["队友一"],choice="need",roll=98,winner=true},
+        {name=L["队友二"],choice="need",roll=75},
+        {name=L["队友三"],choice="greed",roll=89},
+        {name=L["队友四"],choice="greed",roll=42},
+        {name=L["队友五"],choice="pass"},{name=L["队友六"],choice="waiting"},
     },
 }
 
@@ -126,8 +127,8 @@ function S:Draw(result)
     frame.icon:SetTexture(result.icon)
     frame.title:SetTextColor(red,green,blue)
     frame.title:SetText(result.name)
-    frame.winner:SetText(result.winner and ("获胜  "..result.winner)
-        or result.allPassed and "全部放弃" or "掷骰结束")
+    frame.winner:SetText(result.winner and (L["获胜  "]..result.winner)
+        or result.allPassed and L["全部放弃"] or L["掷骰结束"])
     local maximum=math.max(0,#result.rows-visibleLimit)
     self.scroll:SetMinMaxValues(0,maximum)
     if changed then self.scroll:SetValue(0) end
@@ -184,4 +185,6 @@ function S:ResetPosition()
     if self.mover then self.mover:Position() end
 end
 
+-- The Toolbox instance already owns the event subscriptions.
+if A.shared then return end
 K:RegisterModule("LootRollResults",nil,function() S:Apply() end)
