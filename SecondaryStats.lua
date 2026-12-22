@@ -98,6 +98,43 @@ function S:NativeReady()
         and E._applySecondaryStats and E._secondaryStatsOrder then return catalog end
 end
 
+function S:GetGrowth()
+    local pos = E.QoLExtrasGet and E.QoLExtrasGet("secondaryStatsPos")
+    local point = type(pos) == "table" and pos.point
+    return type(point) == "string" and point:find("^BOTTOM") and "up" or "down"
+end
+
+function S:CanSetGrowth()
+    return self:Settings().enabled and self:NativeReady() and E.QoLExtrasGet("showSecondaryStats")
+        and E._getSecondaryStatsFrame and not E._unlockActive
+end
+
+function S:SetGrowth(direction)
+    if (direction ~= "up" and direction ~= "down") or not self:CanSetGrowth() or self:GetGrowth() == direction then return end
+    local frame = E._getSecondaryStatsFrame()
+    if not frame then return end
+    local saved = E.QoLExtrasGet("secondaryStatsPos")
+    local pos = type(saved) == "table" and K.Copy(saved) or {}
+    if not pos.point then
+        local point, _, relPoint, x, y = frame:GetPoint()
+        if not point then return end
+        pos.point, pos.relPoint, pos.x, pos.y = point, relPoint, x, y
+    end
+    local height = K.Number(frame:GetHeight())
+    if not height then return end
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local oldPoint = pos.point
+    local horizontal = oldPoint:find("LEFT", 1, true) and "LEFT" or oldPoint:find("RIGHT", 1, true) and "RIGHT" or ""
+    local oldEdge = oldPoint:find("^TOP") and 1 or oldPoint:find("^BOTTOM") and 0 or 0.5
+    local newEdge = direction == "up" and 0 or 1
+    -- Keep the block in place while changing which edge height grows from.
+    pos.relPoint = pos.relPoint or oldPoint
+    pos.point = (direction == "up" and "BOTTOM" or "TOP") .. horizontal
+    pos.y = K.Number(pos.y, 0) + (newEdge - oldEdge) * height * scale
+    E.QoLExtrasSet("secondaryStatsPos", pos)
+    if E._secondaryStatsPin then E._secondaryStatsPin() else E._applySecondaryStats() end
+end
+
 local function replace(target, source)
     for key in pairs(target) do target[key] = nil end
     for key, value in pairs(source) do target[key] = value end
@@ -208,6 +245,21 @@ local function selectionChanged()
     end
     S:Refresh()
 end
+
+-- EUI's mover saves a center as a top-left position. Rebase that saved
+-- position onto its bottom edge if the user was growing upward.
+local unlockGrowth
+E:RegisterUnlockModeListener(addon .. "SecondaryStats", function(active, action)
+    if active then
+        if S:Settings().enabled and E.QoLExtrasGet and E.QoLExtrasGet("showSecondaryStats") then
+            unlockGrowth = S:GetGrowth()
+        end
+    else
+        local direction = unlockGrowth
+        unlockGrowth = nil
+        if action == "save" and direction then S:SetGrowth(direction) end
+    end
+end)
 
 function S:Apply()
     local settings = self:Settings()
