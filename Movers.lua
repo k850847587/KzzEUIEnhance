@@ -6,7 +6,6 @@ local M={controllers={},definitions={
     {key="shortcuts",module="Shortcuts",title=L["快捷按钮"]},
     {key="reminderIcons",module="ExperienceBuffs",title=L["Buff 提醒图标"],section="icons"},
     {key="experienceBars",module="ExperienceBuffs",title=L["经验 Buff 进度条"],section="bars"},
-    {key="lootRollResults",module="LootRollResults",title=L["掷骰结果"]},
 }}
 K.Movers=M
 local definitions={}

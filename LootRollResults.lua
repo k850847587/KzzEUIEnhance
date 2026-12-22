@@ -1,6 +1,6 @@
 local L=select(2,...).L
 local _,A=...
-if not A.engine or (A.shared and GetLocale()~="enUS") then return end
+if not A.engine then return end
 local K=A.engine
 local S=K.LootRollResults or {queue={},visibleRows={}}
 K.LootRollResults=S
@@ -84,7 +84,22 @@ function S:Create()
         self.visibleRows[i]=row
     end
     frame:Hide()
-    self.mover=K.Movers:Create("lootRollResults",frame,self,"KzzToolboxLootRollResultsMover")
+    if A.shared then
+        self.mover=K.Movers:Create("lootRollResults",frame,self,"KzzToolboxLootRollResultsMover")
+    end
+    self:Position()
+end
+
+function S:Position()
+    if not self.frame then return end
+    if self.mover then
+        self.mover:Position()
+        return
+    end
+    local pos = K.db.lootRollResults
+    self.frame:ClearAllPoints()
+    self.frame:SetPoint(pos.point or "CENTER", UIParent, pos.relative or "CENTER",
+        K.Number(pos.x, 0), K.Number(pos.y, 0))
 end
 
 function S:PaintRows()
@@ -133,20 +148,21 @@ function S:Draw(result)
     self.scroll:SetMinMaxValues(0,maximum)
     if changed then self.scroll:SetValue(0) end
     self.scroll:SetShown(maximum>0)
-    frame:SetFrameStrata(self.editing and "FULLSCREEN_DIALOG" or "DIALOG")
-    self.mover:Position()
+    local toolboxEditing = self.editing and not self.unlockEditing
+    frame:SetFrameStrata(toolboxEditing and "FULLSCREEN_DIALOG" or "DIALOG")
+    if not self.unlockEditing then self:Position() end
     self:PaintRows();frame:Show()
-    self.mover:Update(self.editing)
+    if self.mover then self.mover:Update(toolboxEditing) end
 end
 
 function S:Apply()
-    self.editing=K.Movers:IsEditing()
+    self.editing=(self.unlockEditing and not InCombatLockdown()) or (A.shared and K.Movers:IsEditing())
     local result=self.editing and sample or self.result
     if result then
         self:Draw(result)
     elseif self.frame then
         self.displayed=nil
-        self.mover:Update(false)
+        if self.mover then self.mover:Update(false) end
         self.frame:Hide()
     end
 end
@@ -182,7 +198,7 @@ end
 function S:ResetPosition()
     local db,defaults=K.db.lootRollResults,K.defaults.lootRollResults
     for _,key in ipairs({"point","relative","x","y"}) do db[key]=defaults[key] end
-    if self.mover then self.mover:Position() end
+    self:Position()
 end
 
 -- The Toolbox instance already owns the event subscriptions.

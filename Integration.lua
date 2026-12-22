@@ -1,6 +1,7 @@
 local L=select(2,...).L
 local name,A=...
 local K,U=A.engine,A.controls
+local E=EllesmereUI
 if not K or A.integrated then return end
 A.integrated=true
 
@@ -41,29 +42,111 @@ hooksecurefunc(K.LootRollResults,"Push",function(_,result)
     end
     record((result.name or L["装备"]).."  "..(result.winner or L["无人获胜"]).."\n"..table.concat(rows,"  "))
 end)
-function A.OpenRolls()
-    if not window then
-        window=CreateFrame("Frame","KzzEUIRollHistory",UIParent,"BackdropTemplate")
-        window:SetSize(460,340);window:SetPoint("CENTER");window:SetFrameStrata("DIALOG")
-        U.widgets.panel(window)
-        local title=U.widgets.font(window,18)
-        title:SetPoint("TOPLEFT",14,-14);title:SetText(L["Roll 点详情"])
-        local close=CreateFrame("Button",nil,window,"UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT")
-        local scroll=CreateFrame("ScrollFrame",nil,window,"UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT",14,-48);scroll:SetPoint("BOTTOMRIGHT",-34,14)
-        local content=CreateFrame("Frame",nil,scroll)
-        content:SetWidth(402);scroll:SetScrollChild(content)
-        local text=U.widgets.font(content,15)
-        text:SetPoint("TOPLEFT");text:SetWidth(402);text:SetWordWrap(true)
-        function window:Refresh()
-            text:SetText(#history>0 and table.concat(history,"\n\n") or
-                (K.db.lootRoll.results and L["本次登录暂无记录"] or L["请在掷骰详情中开启显示掷骰结果"]))
-            content:SetHeight(math.max(24,text:GetStringHeight()+10))
-        end
-        table.insert(UISpecialFrames,"KzzEUIRollHistory")
+local function placeHistory(frame)
+    KzzEUIEnhanceDB = KzzEUIEnhanceDB or {}
+    local pos = KzzEUIEnhanceDB.rollHistoryPosition
+    frame:ClearAllPoints()
+    if pos then
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", pos.x, pos.y)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
-    window:Show();window:Refresh()
+end
+
+local function createHistory()
+    local frame = CreateFrame("Frame", "KzzEUIRollHistory", UIParent, "BackdropTemplate")
+    frame:SetSize(460, 340)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:EnableMouseWheel(true)
+    U.widgets.panel(frame)
+
+    local header = CreateFrame("Frame", nil, frame)
+    header:SetPoint("TOPLEFT")
+    header:SetPoint("TOPRIGHT", -36, 0)
+    header:SetHeight(38)
+    header:EnableMouse(true)
+    header:RegisterForDrag("LeftButton")
+    local dragging
+    local function stopMoving()
+        if not dragging then return end
+        dragging = nil
+        frame:StopMovingOrSizing()
+        local left, top = frame:GetLeft(), frame:GetTop()
+        if left and top then
+            local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            KzzEUIEnhanceDB.rollHistoryPosition = {
+                x = left * scale - UIParent:GetLeft(),
+                y = top * scale - UIParent:GetTop(),
+            }
+            placeHistory(frame)
+        end
+    end
+    header:SetScript("OnDragStart", function()
+        dragging = true
+        frame:StartMoving()
+    end)
+    header:SetScript("OnDragStop", stopMoving)
+    frame:SetScript("OnHide", stopMoving)
+
+    local title = E.MakeFont(header, 18)
+    title:SetPoint("TOPLEFT", 14, -14)
+    title:SetText(L["Roll 点详情"])
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT")
+    close:SetScript("OnClick", function() frame:Hide() end)
+
+    local scroll = CreateFrame("ScrollFrame", nil, frame)
+    scroll:SetPoint("TOPLEFT", 14, -48)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 14)
+    scroll:EnableMouse(true)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetWidth(418)
+    scroll:SetScrollChild(content)
+    local text = E.MakeFont(content, 15)
+    text:SetPoint("TOPLEFT")
+    text:SetWidth(418)
+    text:SetWordWrap(true)
+
+    -- The dedicated rail exposes the thumb created by EUI's scroll component.
+    local rail = CreateFrame("Frame", nil, frame)
+    rail:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -48)
+    rail:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 14)
+    rail:SetWidth(8)
+    local _, scrollTo = E.AttachSmoothScrollbar(scroll, {
+        child = content, trackParent = rail, width = 6, thumbMin = 24,
+    })
+    local track = rail:GetChildren()
+    local thumb = track:GetChildren()
+    local thumbTexture = thumb:GetRegions()
+    local r, g, b = E.GetAccentColor()
+    thumbTexture:SetColorTexture(r, g, b, 0.9)
+    E.RegAccent({ type = "solid", obj = thumbTexture, a = 0.9 })
+    local function wheel(_, delta)
+        scroll:GetScript("OnMouseWheel")(scroll, delta)
+    end
+    frame:SetScript("OnMouseWheel", wheel)
+    thumb:EnableMouseWheel(true)
+    thumb:SetScript("OnMouseWheel", wheel)
+
+    function frame:Refresh()
+        text:SetText(#history > 0 and table.concat(history, "\n\n") or
+            (K.db.lootRoll.results and L["本次登录暂无记录"] or L["请在掷骰详情中开启显示掷骰结果"]))
+        content:SetHeight(math.max(scroll:GetHeight(), text:GetStringHeight() + 10))
+        scroll:UpdateScrollChildRect()
+        scrollTo(scroll:GetVerticalScroll())
+    end
+    table.insert(UISpecialFrames, "KzzEUIRollHistory")
+    return frame
+end
+
+function A.OpenRolls()
+    if not window then window = createHistory() end
+    placeHistory(window)
+    window:Show()
+    window:Refresh()
 end
 if A.shared then
     local function bind()
@@ -83,42 +166,10 @@ if A.shared then
     bind()
 end
 
-function U:BuildEaseOptions(p)
-    for _,entry in ipairs({{"lootUnderMouse",L["拾取窗口跟随鼠标"]},{"instantQuestText",L["任务文本立即显示"]}}) do
-        local key=entry[1]
-        self:Check(p,entry[2],function() return K.CVars:Get(key)=="1" end,
-            function(on) K.CVars:Set(key,on and "1" or "0") end)
-    end
-    self:Section(p,L["游戏设置"])
-    local g=K.GameSettings
-    local db=g:Profile()
-    self:Check(p,L["关闭插件性能分析"],function() return db.disableAddonProfiler end,
-        function(on) db.disableAddonProfiler=on;if on then g:DisableProfiler() end end,
-        L["登录时尝试关闭。战斗中推迟到脱战，取消勾选不会重新开启分析。"])
-    self:Check(p,L["关闭时提示"],function() return db.notifyAddonProfiler end,
-        function(on) db.notifyAddonProfiler=on end)
-    if not g:Enabled() then self:Paragraph(p,L["请先在工具箱中启用游戏设置。"]) end
-end
-function U:BuildCooldowns(p)
-    self:Section(p,L["其他提醒"])
-    self:Section(p,L["专业冷却提醒"])
-    local db=K.db.professionCooldowns
-    for _,entry in ipairs({{"arcanite",L["转化奥金"],L["炼金达到 275 且已学配方时提醒。"]},
-        {"saltShaker",L["筛盐器"],L["制皮达到 250 时提醒，背包缺少筛盐器时标记缺。"]}}) do
-        local key=entry[1]
-        self:Check(p,entry[2],function() return db[key] end,
-            function(on) db[key]=on;K.ProfessionCooldowns:Apply() end,entry[3])
-    end
-end
-function U:BuildIcons(p)
-    local db=A.IconSettings()
-    self:Check(p,L["显示图标"],function() return db.show end,function(v) db.show=v;A.DrawProfession() end)
-    self:Range(p,L["图标大小"],function() return db.size end,function(v) db.size=v;A.DrawProfession() end,16,100)
-end
 local groups={
     {"Chat",L["聊天增强"],{L["聊天输入"],"ChatInput"},{L["聊天快捷条"],"ChatBar"},{L["频道选择"],"Channels"},{L["自动喊话"],"ChatShout"}},
-    {"Character",L["属性面板"],{L["属性面板"],"CharacterPanel"}},
-    {"Ease",L["易用性"],{L["游戏设置"],"EaseOptions"}},
+    {"Character",L["属性面板"],{L["属性面板"],"CharacterPanel"},{L["未知附魔"],"UnknownEnchants"}},
+    {"Ease",L["易用性"],{L["游戏设置"],"EaseOptions"},{L["插件性能分析"],"Profiler"}},
     {"Shortcuts",L["快捷按钮"],{L["快捷按钮"],"Shortcuts"}},
     {"Latency",L["延迟容限"],{L["施法延迟容限"],"Latency"},{L["各职业设置"],"Classes"}},
     {"Roll",L["掷骰详情"],{L["掷骰详情"],"LootRoll"}},
@@ -126,29 +177,16 @@ local groups={
 }
 function A.AddPages(modules)
     for _,group in ipairs(groups) do
-        local pages,builders,cache={},{},{}
+        local pages,builders={},{}
         for i=3,#group do
             local entry=group[i]
             pages[#pages+1]=entry[1];builders[entry[1]]=U["Build"..entry[2]]
         end
-        modules[#modules+1]={key=group[1],title=group[2],pages=pages,searchPrebuild=false,
+        modules[#modules+1]={key=group[1],title=group[2],pages=pages,
             buildPage=function(page,parent,y)
                 if not K.db then return 0 end
-                page=builders[page] and page or pages[1]
-                local p=cache[page]
-                if not p then
-                    p=CreateFrame("Frame",nil,parent)
-                    cache[page]=p;p.cursor=8;p:SetWidth(680)
-                    builders[page](U,p)
-                    p:SetHeight(p.cursor+16)
-                    p:SetScript("OnShow",function()
-                        if p.rows then U:UpdateChannels(p) end
-                        U:Refresh()
-                    end)
-                end
-                p:SetParent(parent);p:ClearAllPoints();p:SetPoint("TOPLEFT",0,y)
-                p:Show();U:Refresh()
-                return math.abs(y)+p:GetHeight()
+                local build = builders[page] or builders[pages[1]]
+                return math.abs(build(U, parent, y)) + 12
             end}
     end
 end

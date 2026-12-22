@@ -5,7 +5,7 @@ K.engine=_G.KzzToolbox or {}
 K.shared=_G.KzzToolbox~=nil
 if K.shared then return end
 K=K.engine
-K.name, K.version = addonName, "1.0.24"
+K.name, K.version = addonName, "1.0.25"
 K.icon = "Interface\\AddOns\\KzzEUIEnhance\\Media\\KzzEUIIcon"
 -- Current KZZ layout is the zero point for the user-facing bar offsets.
 K.chatOrigin = {x=0, y=28}
