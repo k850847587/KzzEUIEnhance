@@ -2,17 +2,15 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.28
+    zhCN = [=[KZZ Ellesmere 增强 1.0.29
 
-「单位框体增强」的德鲁伊法力条在猎豹、熊和巨熊形态显示，宽度随 EUI 玩家框体，支持设置文字格式和大小。原有开关、偏移及位置预览继续可用。
-「次要属性显示增强」新增向上和向下增长，方向保存在 EUI 的原生布局中。
-「易用性 > 游戏设置」新增姓名板显示距离，可查看和调整客户端当前的码数。
+「易用性」新增「姓名板」页，可调整所有、敌方、友方、友方 NPC 和屏幕外姓名板，并保留已有的显示距离设置。
+「单位框体增强 > 德鲁伊法力条」在猎豹、熊和巨熊形态自动显示。支持 EUI 材质、颜色、长度和厚度。长度默认随玩家框体，调整设置时会短暂预览。原有偏移和文字设置继续生效。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.28
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.29
 
-The Druid Mana Bar in Unit Frame Enhancements shows mana in Cat, Bear and Dire Bear Form. It matches the EUI player frame width and offers text format and size controls. The existing toggle, offsets and placement preview carry over.
-Secondary Stat Enhancements adds upward and downward growth. The direction is saved in the native EUI layout.
-Game Settings under Convenience adds a nameplate distance slider that reads and adjusts the client's active distance in yards.
+The Nameplates page under Convenience groups the game's always-show, enemy, friendly player, friendly NPC and offscreen controls with the existing nameplate distance setting.
+The Druid Mana Bar appears automatically in Cat, Bear and Dire Bear Form. It supports EUI textures, color, length and thickness. Its length matches the player frame by default, and changes briefly preview the bar. Existing offsets and text settings carry over.
 ]=],
 }
 

@@ -9,19 +9,36 @@ local smooth = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolat
 local forms = {[1] = true, [5] = true, [8] = true}
 local formSpells = {[768] = true, [5487] = true, [9634] = true}
 local previewKey = "KzzEUIPlayerManaPreview"
-local bar, preview, layoutDirty
-local options = {enabled = false, x = 0, y = -3, textFormat = "percent", fontSize = 9}
+local flat = "Interface\\Buttons\\WHITE8X8"
+local bar, preview, layoutDirty, queuedPreview
+local options = {x = 0, y = -3, textFormat = "percent", fontSize = 9, texture = "none", length = 0, thickness = 4}
 A.manaFontBounds = {min = 8, max = 24}
+A.manaSizeBounds = {length = 500, thickness = 40}
+
+local textures, textureNames, textureOrder = {}, {none = "None"}, {"none"}
+if E.BuildBarTextureTables then textures, textureNames, textureOrder = E.BuildBarTextureTables(true) end
+
+function A.PlayerManaTextures()
+    if E.AppendSharedMediaTextures then E.AppendSharedMediaTextures(textureNames, textureOrder, nil, textures) end
+    local values = K.Copy(textureNames)
+    values._menuOpts = {itemHeight = 28, background = function(key) return textures[key] end}
+    return values, K.Copy(textureOrder)
+end
 
 function A.PlayerManaSettings()
     KzzEUIEnhanceDB = KzzEUIEnhanceDB or {}
-    -- Retain the SavedVariables key so 1.0.27's switch and offsets carry over.
+    -- Keep the existing offsets and text. The retired width was a length.
     local saved = KzzEUIEnhanceDB
     if type(saved.playerEnergy) ~= "table" then saved.playerEnergy = {} end
     local db = K.Merge(saved.playerEnergy, options)
-    db.width = nil
+    db.enabled, db.width = nil, nil
     if db.textFormat ~= "value" then db.textFormat = "percent" end
     return db
+end
+
+local function playerFrame()
+    local frame = _G.EllesmereUIUnitFrames_Player
+    if frame and (not frame.IsForbidden or not frame:IsForbidden()) then return frame end
 end
 
 local function isDruid()
@@ -68,8 +85,9 @@ end
 
 local function update()
     if not bar then return end
+    if bar:GetParent() ~= playerFrame() then bar:Hide(); return end
     local db = A.PlayerManaSettings()
-    if db.enabled and animalForm() then
+    if animalForm() then
         local current, maximum = UnitPower("player", mana), UnitPowerMax("player", mana)
         local currentOK = not K.Plain(current) or type(current) == "number"
         local maximumOK = not K.Plain(maximum) or type(maximum) == "number" and maximum > 0
@@ -78,15 +96,13 @@ local function update()
             return
         end
     end
-    if db.enabled and preview then paint(db, 650, 1000, true)
+    if preview then paint(db, 650, 1000, true)
     else bar:Hide() end
 end
 
 local function create(player)
     local frame = CreateFrame("StatusBar", nil, player)
     frame:EnableMouse(false)
-    frame:SetHeight(4)
-    frame:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     frame.track = frame:CreateTexture(nil, "BACKGROUND")
     frame.track:SetAllPoints()
     frame.text = E.MakeFont(frame, options.fontSize, "OUTLINE", 1, 1, 1)
@@ -94,16 +110,42 @@ local function create(player)
     return frame
 end
 
+local function nativeManaColor()
+    local color = E.GetPowerColor and E.GetPowerColor("MANA") or PowerBarColor and (PowerBarColor.MANA or PowerBarColor[mana])
+    if color then return color.r, color.g, color.b end
+    return 0, 0.45, 1
+end
+
+function A.PlayerManaColor()
+    local color = A.PlayerManaSettings().color
+    if type(color) == "table" and type(color.r) == "number" and type(color.g) == "number" and type(color.b) == "number" then
+        return color.r, color.g, color.b
+    end
+    return nativeManaColor()
+end
+
 local function manaColor()
     if not bar then return end
-    local color = E.GetPowerColor and E.GetPowerColor("MANA") or PowerBarColor and (PowerBarColor.MANA or PowerBarColor[mana])
-    local r, g, b = 0, 0.45, 1
-    if color then r, g, b = color.r, color.g, color.b end
+    local r, g, b = A.PlayerManaColor()
     bar:SetStatusBarColor(r, g, b)
-    bar.track:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 0.85)
+    bar.track:SetVertexColor(r * 0.25, g * 0.25, b * 0.25, 0.85)
+end
+
+function A.SetPlayerManaColor(r, g, b)
+    local dr, dg, db = nativeManaColor()
+    local settings = A.PlayerManaSettings()
+    if r == dr and g == dg and b == db then settings.color = nil
+    else settings.color = {r = r, g = g, b = b} end
+    A.ApplyPlayerMana(true)
 end
 
 local function style(db)
+    local path = E.ResolveTexturePath and E.ResolveTexturePath(textures, db.texture, flat) or textures[db.texture] or flat
+    if path ~= bar.texture then
+        bar:SetStatusBarTexture(path)
+        bar.track:SetTexture(path)
+        bar.texture = path
+    end
     manaColor()
     local font, current, flags = bar.text:GetFont()
     local size = K.Clamp(db.fontSize, A.manaFontBounds.min, A.manaFontBounds.max)
@@ -114,40 +156,45 @@ if E.InvalidateColorCache then hooksecurefunc(E, "InvalidateColorCache", manaCol
 
 function A.ApplyPlayerMana(previewOffset)
     local db = A.PlayerManaSettings()
-    if not db.enabled or not (isDruid() or preview or previewOffset) then
-        preview = nil
-        K:CancelAfter(previewKey)
-        if bar then bar:Hide() end
+    local player = playerFrame()
+    local wantsPreview = previewOffset or queuedPreview
+    if not player or not (isDruid() or preview or wantsPreview) then
+        update()
         return
     end
-    local player = _G.EllesmereUIUnitFrames_Player
-    if not player then return end
-    if previewOffset then
+    if InCombatLockdown() then
+        layoutDirty, queuedPreview = true, wantsPreview
+        update()
+        return
+    end
+    if wantsPreview then
         preview = true
         K:After(previewKey, 3, function()
             preview = nil
             update()
         end)
     end
-    if not InCombatLockdown() then
-        if not bar then bar = create(player) end
-        if bar:GetParent() ~= player then bar:SetParent(player) end
-        local x, y = K.Clamp(db.x, -200, 200), K.Clamp(db.y, -200, 200)
-        bar:ClearAllPoints()
-        bar:SetPoint("TOPLEFT", player, "BOTTOMLEFT", x, y)
+    if not bar then bar = create(player) end
+    if bar:GetParent() ~= player then bar:SetParent(player) end
+    local x, y = K.Clamp(db.x, -200, 200), K.Clamp(db.y, -200, 200)
+    local length = K.Clamp(db.length, 0, A.manaSizeBounds.length)
+    bar:SetHeight(K.Clamp(db.thickness, 1, A.manaSizeBounds.thickness))
+    bar:ClearAllPoints()
+    bar:SetPoint("TOPLEFT", player, "BOTTOMLEFT", x, y)
+    if length == 0 then
         bar:SetPoint("TOPRIGHT", player, "BOTTOMRIGHT", x, y)
-        layoutDirty = nil
     else
-        layoutDirty = true
+        bar:SetPoint("TOPRIGHT", player, "BOTTOMLEFT", x + length, y)
     end
-    if bar then style(db) end
+    layoutDirty, queuedPreview = nil, nil
+    style(db)
     update()
 end
 
 local function login()
     A.ApplyPlayerMana()
     -- EUI can defer spawning its player frame until after world entry.
-    if A.PlayerManaSettings().enabled and isDruid() and not _G.EllesmereUIUnitFrames_Player then
+    if isDruid() and not playerFrame() then
         K:After("KzzEUIPlayerManaAttach", 0.75, A.ApplyPlayerMana)
     end
 end
@@ -165,8 +212,10 @@ listener:SetScript("OnEvent", function(_, event, unit, token)
         login()
     elseif event == "PLAYER_REGEN_ENABLED" and (layoutDirty or not bar) then
         login()
-    elseif event == "UNIT_DISPLAYPOWER" or event == "UPDATE_SHAPESHIFT_FORM" or event == "UPDATE_SHAPESHIFT_FORMS"
-        or bar and (not K.Plain(token) or not token or token == "MANA") then
+    elseif event == "UNIT_DISPLAYPOWER" or event == "UPDATE_SHAPESHIFT_FORM" or event == "UPDATE_SHAPESHIFT_FORMS" then
+        if isDruid() and (not bar or bar:GetParent() ~= playerFrame()) then A.ApplyPlayerMana()
+        else update() end
+    elseif bar and (not K.Plain(token) or not token or token == "MANA") then
         update()
     end
 end)

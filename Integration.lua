@@ -252,12 +252,12 @@ end
 local groups={
     {"Chat",L["聊天增强"],{L["聊天输入"],"ChatInput"},{L["聊天快捷条"],"ChatBar"},{L["频道选择"],"Channels"},{L["自动喊话"],"ChatShout"}},
     {"Character",L["属性面板"],{L["属性面板"],"CharacterPanel"},{L["未知附魔"],"UnknownEnchants"}},
-    {"Ease",L["易用性"],{L["游戏设置"],"EaseOptions"}},
+    {"Ease",L["易用性"],{L["游戏设置"],"EaseOptions"},{L["姓名板"],"Nameplates"}},
     {"Shortcuts",L["快捷按钮"],{L["快捷按钮"],"Shortcuts"}},
     {"Latency",L["延迟容限"],{L["施法延迟容限"],"Latency"},{L["各职业设置"],"Classes"}},
     {"Roll",L["掷骰详情"],{L["掷骰详情"],"LootRoll"}},
     {"Reminders",L["专业提醒"],{L["其他提醒"],"Cooldowns"},{L["图标设置"],"Icons"}},
-    {"UnitFrames",L["单位框体增强"],{L["单位框体增强"],"UnitFrames"}},
+    {"UnitFrames",L["单位框体增强"],{L["德鲁伊法力条"],"UnitFrames"}},
     {"SecondaryStats",L["次要属性显示增强"],{L["次要属性显示增强"],"SecondaryStats"}},
 }
 function A.AddPages(modules)

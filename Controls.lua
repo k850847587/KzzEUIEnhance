@@ -477,15 +477,33 @@ function U:BuildEaseOptions(parent, y)
         end, L["登录时尝试关闭。战斗中推迟到脱战，取消勾选不会重新开启分析。"]),
         toggle(L["关闭时提示"], db, "notifyAddonProfiler", nil,
             L["确认插件性能分析处于关闭状态后，在默认聊天窗口显示提示。"]))
-    local limit = A.NameplateDistanceLimit()
-    y = row(parent, y, {type = "slider", text = L["姓名板显示距离（码）"], min = 1, max = limit, step = 1,
-        getValue = function() return A.NameplateDistance() or limit end,
-        setValue = A.SetNameplateDistance,
-        disabled = function() return not A.NameplateDistance() end,
-        disabledTooltip = L["客户端未提供该 CVar"],
-        tooltip = L["调整客户端的姓名板显示距离，数值为当前生效的码数。"]})
     if not game:Enabled() then y = note(parent, y, L["请先在工具箱中启用游戏设置。"]) end
     return y
+end
+
+function U:BuildNameplates(parent, y)
+    local function visibility(key, text, tooltip)
+        return {type = "toggle", text = text, tooltip = tooltip,
+            getValue = function() return A.NameplateVisibility(key) == true end,
+            setValue = function(value) A.SetNameplateVisibility(key, value) end,
+            disabled = function() return A.NameplateVisibilityBlock(key) ~= nil end,
+            disabledTooltip = function() return A.NameplateVisibilityBlock(key) end}
+    end
+    y = row(parent, y,
+        visibility("all", L["显示所有姓名板"], L["始终显示已启用类别的姓名板，具体可见范围由客户端决定。"]),
+        visibility("enemy", L["敌方姓名板"]))
+    y = row(parent, y,
+        visibility("friendly", L["友方姓名板"], L["控制友方玩家姓名板。"]),
+        visibility("npc", L["友方 NPC 姓名板"]))
+    local limit = A.NameplateDistanceLimit()
+    return row(parent, y,
+        visibility("offscreen", L["显示屏幕外的姓名板"], L["显示与你或队伍成员交战的屏幕外单位的姓名板。"]),
+        {type = "slider", text = L["姓名板显示距离（码）"], min = 1, max = limit, step = 1,
+            getValue = function() return A.NameplateDistance() or limit end,
+            setValue = A.SetNameplateDistance,
+            disabled = function() return not A.NameplateDistance() end,
+            disabledTooltip = L["客户端未提供该 CVar"],
+            tooltip = L["调整客户端的姓名板显示距离，数值为当前生效的码数。"]})
 end
 
 function U:BuildCooldowns(parent, y)
@@ -515,22 +533,28 @@ end
 
 function U:BuildUnitFrames(parent, y)
     local db = A.PlayerManaSettings()
-    local enabled = toggle(L["德鲁伊法力条"], db, "enabled", function()
-        A.ApplyPlayerMana()
-        E:RefreshPage()
-    end, L["在猎豹、熊和巨熊形态下，在 EUI 玩家框体下方显示德鲁伊法力。"])
-    local function inactive() return not db.enabled end
-    local format = setting("dropdown", L["文字格式"], db, "textFormat", A.ApplyPlayerMana)
-    format.values = {value = L["数值"], percent = L["百分比"]}
-    format.order, format.disabled = {"value", "percent"}, inactive
-    local bounds = A.manaFontBounds
-    y = row(parent, y, enabled)
-    y = row(parent, y, format, slider(L["文字大小"], db, "fontSize", bounds.min, bounds.max, A.ApplyPlayerMana, inactive))
     local function preview() A.ApplyPlayerMana(true) end
+    local texture = setting("dropdown", L["法力条材质"], db, "texture", preview)
+    texture.values, texture.order = A.PlayerManaTextures()
+    texture.getValue = function() return texture.values[db.texture] and db.texture or "none" end
+    y = row(parent, y, texture, {type = "colorpicker", text = L["法力条颜色"],
+        getValue = A.PlayerManaColor, setValue = A.SetPlayerManaColor})
+
+    local length = slider(L["法力条长度"], db, "length", 0, A.manaSizeBounds.length, preview)
+    length.tooltip = L["调整横向长度，设为 0 时与玩家框体同宽。"]
+    local width = slider(L["法力条宽度"], db, "thickness", 1, A.manaSizeBounds.thickness, preview)
+    width.tooltip = L["调整法力条厚度。"]
+    y = row(parent, y, length, width)
+
+    local format = setting("dropdown", L["文字格式"], db, "textFormat", preview)
+    format.values = {value = L["数值"], percent = L["百分比"]}
+    format.order = {"value", "percent"}
+    local bounds = A.manaFontBounds
+    y = row(parent, y, format, slider(L["文字大小"], db, "fontSize", bounds.min, bounds.max, preview))
     y = row(parent, y,
-        slider(L["法力条 X 偏移"], db, "x", -200, 200, preview, inactive),
-        slider(L["法力条 Y 偏移"], db, "y", -200, 200, preview, inactive))
-    return note(parent, y, L["法力条跟随玩家框体的宽度。调整偏移时预览 3 秒。"])
+        slider(L["法力条 X 偏移"], db, "x", -200, 200, preview),
+        slider(L["法力条 Y 偏移"], db, "y", -200, 200, preview))
+    return note(parent, y, L["法力条在猎豹、熊和巨熊形态下显示。调整设置时会短暂预览。"])
 end
 
 function U:BuildSecondaryStats(parent, y)
