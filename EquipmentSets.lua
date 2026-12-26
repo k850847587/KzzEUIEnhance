@@ -4,7 +4,7 @@ if not K then return end
 
 local B = {buttons = {}}
 A.EquipmentSets = B
-local defaults = {enabled=true, fontSize=12, anchor="left", textColor={r=1,g=1,b=1}, backgroundTransparency=20,
+local defaults = {enabled=true, fontSize=12, anchor="left", activeColor={r=1,g=.82,b=0}, textColor={r=1,g=1,b=1}, backgroundTransparency=20,
     point="CENTER", relative="CENTER", x=0, y=-210}
 
 function B:Settings()
@@ -104,7 +104,13 @@ end
 local function paint(button)
     local r, g, b = E.GetAccentColor()
     button.fill:SetColorTexture(r, g, b, button.opacity or 0)
-    button.edge:SetColor(r, g, b, (button.hovered or button.worn) and 1 or .58)
+    local color = button.worn and button.activeColor or button.normalColor
+    if color then button.label:SetTextColor(color.r, color.g, color.b, 1) end
+    if button.worn then
+        button.edge:SetColor(color.r, color.g, color.b, 1)
+    else
+        button.edge:SetColor(r, g, b, button.hovered and 1 or .58)
+    end
 end
 
 function B:Button(index)
@@ -162,7 +168,7 @@ function B:Apply()
         button.id, button.name, button.worn, button.strip = id, name, worn, isStrip
         button.opacity = opacity
         E.ApplyModuleFont(button.label, nil, fontSize)
-        button.label:SetTextColor(db.textColor.r, db.textColor.g, db.textColor.b, 1)
+        button.normalColor, button.activeColor = db.textColor, db.activeColor
         button.label:SetText(isStrip and L["脱"] or tostring(count))
         local width = math.max(size, math.ceil(button.label:GetStringWidth()) + 2)
         button:SetSize(width, size)

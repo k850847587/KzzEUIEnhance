@@ -5,7 +5,7 @@ if not D then return end
 
 local S = {}
 A.SecondaryStats = S
-local defaults = {enabled = false, auto = true, characters = {}}
+local defaults = {enabled = false, auto = true, characters = {}, originals = {}}
 -- The same roles that CharacterStats:Detect supports for each Forever class.
 local classModes = {
     WARRIOR = {"melee"}, ROGUE = {"melee"}, DEATHKNIGHT = {"melee"},
@@ -13,16 +13,6 @@ local classModes = {
     SHAMAN = {"spell", "melee", "heal"}, PRIEST = {"heal", "spell"},
     DRUID = {"spell", "melee", "heal"}, MAGE = {"spell"}, WARLOCK = {"spell"},
 }
-local titles = {
-    ilvl = "物品等级", ap = "攻击强度", spell = "法术强度", heal = "治疗加成",
-    crit = "暴击", haste = "急速", hit = "命中", expertise = "精准",
-    arp = "护甲穿透", spirit = "精神", regen = "战斗中每 5 秒回蓝",
-}
-local short = {
-    ilvl = "装等", ap = "攻强", spell = "法强", heal = "治疗", crit = "暴击", haste = "急速",
-    hit = "命中", expertise = "精准", arp = "破甲", spirit = "精神", regen = "回蓝",
-}
-
 function S:Settings()
     KzzEUIEnhanceDB = KzzEUIEnhanceDB or {}
     local db = KzzEUIEnhanceDB
@@ -61,10 +51,6 @@ function S:Selection()
     return profile, modes, bucket, type(fields) == "table" and fields or nil, id
 end
 
-function S:Label(key)
-    return L[titles[key]]
-end
-
 function S:TalentLabel(profile)
     if not profile then return L["天赋未识别"] end
     local specIDs = E.ForeverClassSpecIDs and E.ForeverClassSpecIDs(profile.class)
@@ -76,26 +62,11 @@ function S:TalentLabel(profile)
     return profile.tree and L["天赋 %d"]:format(profile.tree) or L["天赋未识别"]
 end
 
-function S:SetChoice(id, bucket, key, value)
-    if not id then return end
-    local characters = self:Settings().characters
-    if type(characters[id]) ~= "table" then characters[id] = {} end
-    local character = characters[id]
-    if not bucket then
-        character.mode = value
-    else
-        if type(character.fields) ~= "table" then character.fields = {} end
-        if type(character.fields[bucket]) ~= "table" then character.fields[bucket] = {} end
-        if value then character.fields[bucket][key] = nil else character.fields[bucket][key] = false end
-    end
-    self:Refresh()
-end
-
 function S:NativeReady()
     local qol = E._ModuleNS and E._ModuleNS.EllesmereUIQoL
     local catalog = qol and qol.FvStats
     if catalog and type(catalog.order) == "table" and type(catalog.byKey) == "table" and E.QoLExtrasGet and E.QoLExtrasSet
-        and E._applySecondaryStats and E._secondaryStatsOrder then return catalog end
+        and E._applySecondaryStats then return catalog end
 end
 
 function S:GetGrowth()
@@ -135,106 +106,103 @@ function S:SetGrowth(direction)
     if E._secondaryStatsPin then E._secondaryStatsPin() else E._applySecondaryStats() end
 end
 
-local function replace(target, source)
-    for key in pairs(target) do target[key] = nil end
-    for key, value in pairs(source) do target[key] = value end
+-- Map old build choices once. Only keys advertised by this EUI client are eligible.
+local presets = {
+    melee  = {ap="ap", mcrit="crit", mhaste="haste", mhit="hit"},
+    ranged = {rap="ap", rcrit="crit", rhaste="haste", rhit="hit"},
+    spell  = {sp="spell", scrit="crit", shaste="haste", shit="hit"},
+    heal   = {healing="heal", scrit="crit", shaste="haste", shit="hit", mp5="regen"},
+}
+
+local function currentHidden()
+    local hidden = E.QoLExtrasGet("secondaryStatsHidden")
+    return type(hidden) == "table" and hidden or {}
 end
 
-local function manualOrder(order, definitions)
-    local result, seen = {}, {}
-    local saved = E.QoLExtrasGet("secondaryStatsOrder")
-    for _, key in ipairs(type(saved) == "table" and saved or {}) do
-        if definitions[key] and not seen[key] then
-            result[#result + 1] = key
-            seen[key] = true
+-- EUI owns the rows, their order, all values and the display frame. A false
+-- entry explicitly enables a stat that the profile defaults normally hide.
+local function applyHidden(hidden, catalog)
+    local old = currentHidden()
+    local updated
+    for _, key in ipairs(catalog.order) do
+        if hidden[key] ~= nil and (not not old[key]) ~= hidden[key] then
+            updated = updated or K.Copy(old)
+            updated[key] = hidden[key]
         end
     end
-    for _, key in ipairs(order) do
-        if not seen[key] then result[#result + 1] = key end
-    end
+    if not updated then return end
+    E.QoLExtrasSet("secondaryStatsHidden", updated)
+    E._applySecondaryStats()
+end
+
+local function snapshot(hidden, catalog)
+    local result = {}
+    for _, key in ipairs(catalog.order) do result[key] = not not hidden[key] end
     return result
 end
 
--- Forever's renderer captures these two tables at module load. Its options
--- use the exported catalog and order function on demand. Keep the latter on
--- the user's native selection and substitute rows only in the live renderer.
-local function project(catalog, order, definitions)
-    local view = S.view
-    if not view then
-        view = {catalog = catalog, order = catalog.order, definitions = catalog.byKey,
-            nativeOrder = E._secondaryStatsOrder, optionsOrder = {}, optionsDefinitions = {}}
-        replace(view.optionsOrder, view.order)
-        replace(view.optionsDefinitions, view.definitions)
-        view.optionsGetOrder = function() return manualOrder(view.optionsOrder, view.optionsDefinitions) end
-        catalog.order, catalog.byKey = view.optionsOrder, view.optionsDefinitions
-        E._secondaryStatsOrder = view.optionsGetOrder
-        S.view = view
-    end
-    replace(view.order, order)
-    replace(view.definitions, definitions)
+function S:SetDisplay(shown)
+    if not self:NativeReady() then return end
+    E.QoLExtrasSet("showSecondaryStats", shown)
+    -- EUI also moves the FPS readout when it is attached to this block.
+    if E._applyFPSDisplay then E._applyFPSDisplay() else E._applySecondaryStats() end
 end
 
-local function restore()
-    local view = S.view
-    if not view then return end
-    replace(view.order, view.optionsOrder)
-    replace(view.definitions, view.optionsDefinitions)
-    view.catalog.order, view.catalog.byKey = view.order, view.definitions
-    if E._secondaryStatsOrder == view.optionsGetOrder then E._secondaryStatsOrder = view.nativeOrder end
-    S.view, S.signature = nil, nil
-    return true
+function S:SetMode(id, value)
+    if not id then return end
+    local characters = self:Settings().characters
+    characters[id] = characters[id] or {}
+    characters[id].mode = value
+    self:Refresh()
 end
 
-local function selectedRows(profile, fields)
-    local order, definitions = {}, {}
-    for _, stat in ipairs(D.plans[profile.mode] or {}) do
-        if not fields or fields[stat] ~= false then
-            local def = D.definitions[stat]
-            local key = "kzzEnhance_" .. stat
-            local r, g, b = unpack(def.color)
-            order[#order + 1] = key
-            definitions[key] = {
-                label = S:Label(stat), short = L[short[stat]], fmt = def.format,
-                hex = ("%02x%02x%02x"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5)),
-                get = function() return D:ReadCurrent(stat, S.profile) end,
-            }
-        end
-    end
-    return order, definitions
+local function activeProfile()
+    return E.GetActiveProfileName and E.GetActiveProfileName() or "Default"
 end
 
 function S:Refresh()
-    if self.repainting then return end
     local catalog = self:NativeReady()
+    if not catalog then return end
     local settings = self:Settings()
-    local usable = catalog and settings.enabled and E.QoLExtrasGet("showSecondaryStats")
-    local changed
-    if usable then
-        local profile, _, bucket, fields = self:Selection()
-        if profile then
-            self.profile = profile
-            local flags = {profile.class, bucket, profile.school}
-            for _, stat in ipairs(D.plans[profile.mode]) do
-                if not fields or fields[stat] ~= false then flags[#flags + 1] = stat end
-            end
-            local signature = table.concat(flags, ":")
-            if signature ~= self.signature or not self.view or self.view.catalog ~= catalog then
-                if self.view and self.view.catalog ~= catalog then restore() end
-                local order, definitions = selectedRows(profile, fields)
-                project(catalog, order, definitions)
-                self.signature, changed = signature, true
-            end
-        else
-            changed = restore()
+    local profileName = activeProfile()
+    local original = settings.originals[profileName]
+    if not settings.enabled then
+        self.active, self.hidden, self.profileName = nil, nil, profileName
+        if original then
+            settings.originals[profileName] = nil
+            applyHidden(original, catalog)
         end
-    else
-        changed = restore()
+        return
     end
-    if changed and catalog and E.QoLExtrasGet("showSecondaryStats") then
-        self.repainting = true
-        E._applySecondaryStats()
-        self.repainting = nil
+    local profile, _, bucket, legacy, id = self:Selection()
+    if not id or not profile then return end
+    if self.active == id and self.bucket == bucket and self.profileName == profileName then return end
+    local character = settings.characters[id]
+    if type(character) ~= "table" then character = {}; settings.characters[id] = character end
+    character.nativeHidden = character.nativeHidden or {}
+    local hidden = character.nativeHidden[bucket]
+    if not hidden then
+        hidden = {}
+        local preset = presets[profile.mode]
+        for _, key in ipairs(catalog.order) do
+            local oldKey = preset and preset[key]
+            hidden[key] = not oldKey or (legacy and legacy[oldKey] == false) or false
+        end
+        character.nativeHidden[bucket] = hidden
     end
+    if not original then settings.originals[profileName] = snapshot(currentHidden(), catalog) end
+    self.active, self.bucket, self.profileName, self.hidden = id, bucket, profileName, hidden
+    applyHidden(hidden, catalog)
+end
+
+-- Both the native picker and native reset actions write through this setter.
+-- Remember their choices for the active build without a second redraw.
+local function nativeChanged(key)
+    if key ~= "secondaryStatsHidden" or not S.hidden or S.profileName ~= activeProfile() then return end
+    local catalog = S:NativeReady()
+    if not catalog then return end
+    local hidden = currentHidden()
+    for _, stat in ipairs(catalog.order) do S.hidden[stat] = not not hidden[stat] end
 end
 
 local function selectionChanged()
@@ -273,10 +241,11 @@ function S:Apply()
     if self:NativeReady() then
         if not self.hooked then
             self.hooked = true
-            hooksecurefunc(E, "QoLExtrasSet", function(key)
-                if key == "showSecondaryStats" then self:Refresh() end
+            hooksecurefunc(E, "QoLExtrasSet", nativeChanged)
+            -- Profile changes can happen without a talent change.
+            hooksecurefunc(E, "_applySecondaryStats", function()
+                if S.profileName ~= activeProfile() then S:Refresh() end
             end)
-            hooksecurefunc(E, "_applySecondaryStats", function() self:Refresh() end)
         end
     end
     self:Refresh()

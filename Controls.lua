@@ -518,6 +518,14 @@ function U:BuildEquipmentSets(parent, y)
     local size = slider(L["背景大小"], db, "backgroundSize", 14, 48, apply)
     size.tooltip = L["背景最小会留出容纳文字的空间，调整时字号不变。"]
     y = row(parent, y, size, anchor)
+    y = row(parent, y, {type="colorpicker", text=L["已穿戴套装文字与边框颜色"],
+        getValue=function() return db.activeColor.r, db.activeColor.g, db.activeColor.b end,
+        setValue=function(r,g,b) db.activeColor={r=r,g=g,b=b}; apply() end},
+        {type="button", text=L["恢复暴雪黄"], width=128, onClick=function()
+            db.activeColor={r=1,g=.82,b=0}
+            apply()
+            E:RefreshPage(true)
+        end})
     return note(parent, y, L["数字按装备管理中的套装顺序排列，悬停查看名称，点击换装。「脱」将穿戴的装备放入背包。可在 EUI 解锁模式移动按钮组。"])
 end
 
@@ -610,15 +618,26 @@ function U:BuildSecondaryStats(parent, y)
     local stats, D = A.SecondaryStats, K.CharacterStats
     if not stats then return y end
     local db = stats:Settings()
-    local profile, modes, bucket, _, id = stats:Selection()
+    if not stats:NativeReady() then
+        return note(parent, y, L["请先启用 EllesmereUIQoL 的次要属性功能。"])
+    end
+    local profile, modes, _, _, id = stats:Selection()
     local function apply()
         stats:Apply()
         E:RefreshPage(true)
     end
+    local pickerRow
+    y, pickerRow = row(parent, y,
+        {type="toggle", text=L["显示 EUI 次要属性"],
+            getValue=function() return E.QoLExtrasGet("showSecondaryStats") == true end,
+            setValue=function(value) stats:SetDisplay(value); E:RefreshPage(true) end},
+        {type="button", text=L["选择属性"], width=128,
+            disabled=function() return not E._ShowStatPicker end,
+            onClick=function() if E._ShowStatPicker then E._ShowStatPicker(pickerRow._rightRegion) end end})
     local auto = toggle(L["按天赋自动选择"], db, "auto", apply,
         L["每套天赋分别记住你勾选的属性，切换天赋后自动应用。"])
     auto.disabled = function() return not db.enabled or not profile end
-    y = row(parent, y, toggle(L["启用次要属性显示增强"], db, "enabled", apply), auto)
+    y = row(parent, y, toggle(L["启用属性方案"], db, "enabled", apply, L["关闭后恢复启用前的 EUI 属性勾选。"]), auto)
     y = row(parent, y, {type = "dropdown", text = L["增长方向"], order = {"up", "down"},
         values = {up = L["向上增长"], down = L["向下增长"]},
         tooltip = L["增长方向保存在 EUI 当前配置中，并随其原生布局生效。"],
@@ -634,20 +653,8 @@ function U:BuildSecondaryStats(parent, y)
     else
         y = row(parent, y, {type = "dropdown", text = L["属性方案"], values = labels, order = modes,
             getValue = function() return profile.mode end,
-            setValue = function(value) stats:SetChoice(id, nil, nil, value); E:RefreshPage(true) end,
+            setValue = function(value) stats:SetMode(id, value); E:RefreshPage(true) end,
             disabled = function() return not db.enabled or not id or #modes < 2 end})
     end
-    local function choice(key)
-        if not key then return end
-        return {type = "toggle", text = stats:Label(key),
-            getValue = function()
-                local _, _, _, saved = stats:Selection()
-                return not saved or saved[key] ~= false
-            end,
-            setValue = function(value) stats:SetChoice(id, bucket, key, value) end,
-            disabled = function() return not db.enabled or not id end}
-    end
-    local keys = D.plans[profile.mode]
-    for i = 1, #keys, 2 do y = row(parent, y, choice(keys[i]), choice(keys[i + 1])) end
-    return note(parent, y, L["EUI 自己的次要属性显示开启时才会应用这些选项。EUI 的手动配置会保留。"])
+    return note(parent, y, L["「选择属性」打开 EUI 原生面板。开启属性方案后，勾选项随天赋或手动方案保存，排序和样式沿用 EUI 设置。"])
 end

@@ -2,19 +2,19 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.31
+    zhCN = [=[KZZ Ellesmere 增强 1.0.32
 2026-12-26
 
-• 装备切换按钮的背景更紧凑，可单独调整背景大小，保留原有字号。
-• 换装按钮组可固定左侧或右侧。增减套装时，数字始终从左到右排列，「脱」固定排在最后。
-• 自己和观察对象的装备列表在主天赋名称前显示对应图标。
+• 当前穿戴套装的数字和边框默认显示暴雪黄。可单独调整这两处的颜色，或一键恢复暴雪黄。背景继续使用 EUI 强调色。
+• 次要属性改用 EUI 原生选项。点击「选择属性」打开 EUI 勾选面板，数值、排序、颜色和排版由 EUI 处理。
+• 属性方案可按天赋自动切换，也可手动选择。关闭方案后恢复原来的 EUI 勾选项。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.31
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.32
 December 26, 2026
 
-• Equipment buttons now have a more compact background. Resize it independently of the current text size.
-• Anchor the equipment bar to its left or right edge. Numbers always run from left to right with Off at the end, even when you add or remove sets.
-• Character and inspection equipment lists now show the primary talent tree icon before its name.
+• The equipped set number and border now use Blizzard yellow by default. Customize their shared color or reset it with one click. The background still follows the EUI accent color.
+• Choose stats opens EUI’s native picker. EUI handles stat values, order, colors and layout.
+• Switch stat selections by talent build or choose a profile manually. Turning profiles off restores your prior EUI selection.
 ]=],
 }
 

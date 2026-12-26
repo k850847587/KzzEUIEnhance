@@ -1,10 +1,10 @@
 ## Interface: 16001
 ## Title: KZZ Ellesmere Enhancements
-## Notes: Chat, rolls, equipment, profession reminders and macro tools.
+## Notes: Gear comparisons, set switching, native EUI stat profiles, chat and profession reminders for WoW Forever.
 ## Title-zhCN: KZZ Ellesmere 增强
-## Notes-zhCN: 聊天、Roll 点详情、装备展示、专业冷却提醒与宏编辑增强。
+## Notes-zhCN: 无限服专用，支持装备对比、快捷换装、EUI 原生属性方案、聊天增强和专业提醒。
 ## Author: KZZ
-## Version: 1.0.31
+## Version: 1.0.32
 ## Dependencies: EllesmereUI
 ## OptionalDeps: EllesmereUIDataBars, EllesmereUIUnitFrames, EllesmereUIQoL, KzzToolbox
 ## SavedVariables: KzzEUIEnhanceDB
