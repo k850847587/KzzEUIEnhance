@@ -144,9 +144,29 @@ function D:Read(slot,label,unit)
     record.enchant=self:Enchant(record)
     return record
 end
+-- Forever may supply only the tree name and order. Use the inspected class,
+-- never the player's current specialization, for missing classic tab artwork.
+local treeIcons={
+    WARRIOR={"Ability_Warrior_SavageBlow","Ability_Warrior_InnerRage","Ability_Warrior_DefensiveStance"},
+    PALADIN={"Spell_Holy_HolyBolt","Spell_Holy_DevotionAura","Spell_Holy_AuraOfLight"},
+    HUNTER={"Ability_Hunter_BeastTaming","Ability_Marksmanship","Ability_Hunter_SwiftStrike"},
+    ROGUE={"Ability_Rogue_Eviscerate","Ability_BackStab","Ability_Stealth"},
+    PRIEST={"Spell_Holy_WordFortitude","Spell_Holy_HolyBolt","Spell_Shadow_ShadowWordPain"},
+    SHAMAN={"Spell_Nature_Lightning","Spell_Nature_LightningShield","Spell_Nature_HealingWaveGreater"},
+    MAGE={"Spell_Holy_MagicalSentry","Spell_Fire_FireBolt02","Spell_Frost_FrostBolt02"},
+    WARLOCK={"Spell_Shadow_DeathCoil","Spell_Shadow_Metamorphosis","Spell_Shadow_RainOfFire"},
+    DRUID={"Spell_Nature_StarFall","Ability_Druid_CatForm","Spell_Nature_HealingTouch"},
+}
+local function treeIcon(class,index,texture)
+    local image=asset(texture)
+    if image and image~=0 and image~="" then return image end
+    local icon=treeIcons[class] and treeIcons[class][index]
+    if icon then return "Interface\\Icons\\"..icon end
+end
+
 -- Forever stores three classic talent trees as groups in one combat config.
 -- Inspect data belongs to the last INSPECT_READY unit, never the player's config.
-local function primaryTree(configID)
+local function primaryTree(configID,class)
     local traits=C_Traits
     if not traits or not configID then return end
     local config=tableValue(call(traits.GetConfigInfo,configID))
@@ -159,10 +179,16 @@ local function primaryTree(configID)
         local id=tableValue(group) and number(group.groupID)
         if id and text(group.displayName) then
             ids[#ids+1]=id
-            byID[id]={name=group.displayName,order=number(group.orderIndex) or i,icon=asset(group.iconID)}
+            byID[id]={name=group.displayName,order=number(group.orderIndex) or i,icon=asset(group.iconID) or asset(group.iconFileID)}
         end
     end
     if #ids<3 then return end
+    -- orderIndex can start at zero and group IDs are not tree indices.
+    table.sort(ids,function(a,b) return byID[a].order<byID[b].order end)
+    for index,id in ipairs(ids) do
+        local group=byID[id]
+        group.icon=treeIcon(class,index,group.icon)
+    end
     local best,spent,received=nil,0,0
     local currency=tableValue(call(traits.GetGroupCurrencyInfo,configID,ids))
     for _,entry in ipairs(currency or {}) do
@@ -221,7 +247,7 @@ local function talentName(unit,className,class)
             configID=group and number(call(specs and specs.GetCombatConfigIDForSpecGroup,group))
         end
     end
-    local name,icon=primaryTree(configID)
+    local name,icon=primaryTree(configID,class)
     if name and name~=className and name~=class then return name,icon end
 
     local getTab=specs and specs.GetTalentTabInfo or GetTalentTabInfo
@@ -233,7 +259,7 @@ local function talentName(unit,className,class)
         elseif text(id) then value,texture,points=id,value,texture end
         points=number(points)
         if not text(value) or not points or value==className or value==class then complete=false
-        elseif points>highest then name,icon,highest=value,asset(texture),points end
+        elseif points>highest then name,icon,highest=value,treeIcon(class,index,texture),points end
     end
     if complete then return highest>0 and name or L["未分配"],icon end
     if inspect then
@@ -246,7 +272,7 @@ local function talentName(unit,className,class)
         local provider=K.CharacterStats
         local names=provider and provider.talentNames and provider.talentNames[class]
         local index=names and number(call(provider.TalentTree,provider))
-        if index and names[index] then return names[index] end
+        if index and names[index] then return names[index],treeIcon(class,index) end
     end
 end
 

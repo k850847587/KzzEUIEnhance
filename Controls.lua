@@ -511,6 +511,13 @@ function U:BuildEquipmentSets(parent, y)
             getValue=function() return db.textColor.r, db.textColor.g, db.textColor.b end,
             setValue=function(r, g, b) db.textColor={r=r, g=g, b=b}; apply() end},
         slider(L["背景透明度（%）"], db, "backgroundTransparency", 0, 100, apply))
+    local anchor = setting("dropdown", L["锚点位置"], db, "anchor", apply)
+    anchor.values = {left = L["左侧固定"], right = L["右侧固定"]}
+    anchor.order = {"left", "right"}
+    anchor.tooltip = L["切换锚点时按钮组保持原位。套装增减时，选中的一侧固定，数字始终从左向右排列。"]
+    local size = slider(L["背景大小"], db, "backgroundSize", 14, 48, apply)
+    size.tooltip = L["背景最小会留出容纳文字的空间，调整时字号不变。"]
+    y = row(parent, y, size, anchor)
     return note(parent, y, L["数字按装备管理中的套装顺序排列，悬停查看名称，点击换装。「脱」将穿戴的装备放入背包。可在 EUI 解锁模式移动按钮组。"])
 end
 

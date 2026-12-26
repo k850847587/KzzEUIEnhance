@@ -179,7 +179,6 @@ function P:Create()
     self.name:SetHeight(22)
     self.name:SetPoint("TOPLEFT",title,"TOPLEFT",31,-6)
     self.level=font(f,13);self.spec=font(f,13);self.spec:SetJustifyH("RIGHT")
-    self.specIcon=f:CreateTexture(nil,"ARTWORK")
     self.line=f:CreateTexture(nil,"BORDER");self.line:SetColorTexture(.3,.3,.3,.55)
     self.footerLine=f:CreateTexture(nil,"BORDER");self.footerLine:SetColorTexture(.3,.3,.3,.55)
     self.footer=font(f,12);self.footer:SetTextColor(.65,.7,.76)
@@ -238,10 +237,10 @@ function P:Layout()
     self.line:SetPoint("TOPLEFT",4,-headerBottom);self.line:SetPoint("TOPRIGHT",-4,-headerBottom);self.line:SetHeight(1)
     self.level:SetFont(path,fs,"OUTLINE");self.level:ClearAllPoints()
     self.level:SetPoint("BOTTOMLEFT",self.line,"TOPLEFT",2,3);self.level:SetWidth(width*.5)
-    self.specIcon:SetSize(16,16);self.specIcon:ClearAllPoints();self.specIcon:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",-2,3)
     self.spec:SetFont(path,fs,"OUTLINE");self.spec:ClearAllPoints()
-    self.spec:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",self.header and self.header.specIcon and -22 or -2,3)
-    self.spec:SetWidth(width*.48-22)
+    self.spec:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",-2,3)
+    self.headerWidth=width-16
+    self.specSize=math.floor(fs+2)
     self.footerLine:SetPoint("BOTTOMLEFT",4,footerSpace-2);self.footerLine:SetPoint("BOTTOMRIGHT",-4,footerSpace-2);self.footerLine:SetHeight(1)
     self.footer:SetFont(path,fs,"OUTLINE");self.footer:ClearAllPoints()
     self.footer:SetPoint("LEFT",self.window,"BOTTOMLEFT",6,(footerSpace-2)/2);self.footer:SetWidth(width-12)
@@ -266,8 +265,13 @@ function P:Paint()
     self.name:SetText(h.name..(h.level and " ("..h.level..")" or ""))
     self.name:SetTextColor(class and class.r or 1,class and class.g or .82,class and class.b or 0)
     self.level:SetText(L["|cffffff00装等：|r"]..(h.ilevel and string.format("%.2f",h.ilevel) or "—"))
-    self.spec:SetText(L["|cffffff00专精：|r"]..h.spec)
-    self.specIcon:SetShown(h.specIcon~=nil);if h.specIcon then self.specIcon:SetTexture(h.specIcon) end
+    local size=self.specSize or 15
+    local icon=h.specIcon and ("|T%s:%d:%d:0:0|t "):format(h.specIcon,size,size) or ""
+    local talent=icon..h.spec
+    local available=math.max(1,(self.headerWidth or 224)-stringWidth(self.level))
+    self.spec:SetWidth(available)
+    self.spec:SetText(L["|cffffff00专精：|r"]..talent)
+    if stringWidth(self.spec)>available then self.spec:SetText(talent) end
     local coords=h.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[h.class]
     self.classIcon:SetShown(coords~=nil);if coords then self.classIcon:SetTexCoord(unpack(coords)) end
     local sets,seen={},{}

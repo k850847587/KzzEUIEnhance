@@ -4,13 +4,16 @@ if not K then return end
 
 local B = {buttons = {}}
 A.EquipmentSets = B
-local defaults = {enabled=true, fontSize=12, textColor={r=1,g=1,b=1}, backgroundTransparency=20,
+local defaults = {enabled=true, fontSize=12, anchor="left", textColor={r=1,g=1,b=1}, backgroundTransparency=20,
     point="CENTER", relative="CENTER", x=0, y=-210}
 
 function B:Settings()
     if type(K.db.equipmentSets) ~= "table" then K.db.equipmentSets = {} end
     local db = K.db.equipmentSets
     K.Merge(db, defaults)
+    if db.backgroundSize == nil then
+        db.backgroundSize = math.floor(K.Clamp(db.fontSize, 9, 24) + .5) + 5
+    end
     if type(db.areas) ~= "table" then db.areas = {} end
     return db
 end
@@ -18,9 +21,18 @@ end
 function B:Position()
     if not self.frame then return end
     local db = self:Settings()
+    -- Convert the mover's saved point to a fixed edge without shifting the bar.
+    local edge = db.anchor == "right" and "RIGHT" or "LEFT"
+    local point = db.point or defaults.point
+    local width = self.frame:GetWidth()
+    if width > 0 and not point:find(edge, 1, true) then
+        local shift = (edge == "RIGHT" and 1 or -1) * width
+        if not point:find("LEFT") and not point:find("RIGHT") then shift = shift / 2 end
+        db.x = K.Number(db.x, defaults.x) + shift
+        db.point = (point:match("^TOP") or point:match("^BOTTOM") or "") .. edge
+    end
     self.frame:ClearAllPoints()
-    self.frame:SetPoint(db.point or defaults.point, UIParent, db.relative or defaults.relative,
-        K.Number(db.x, defaults.x), K.Number(db.y, defaults.y))
+    self.frame:SetPoint(db.point, UIParent, db.relative, K.Number(db.x, defaults.x), K.Number(db.y, defaults.y))
 end
 
 function B:ResetPosition()
@@ -131,18 +143,19 @@ function B:Apply()
         if self.frame then self.frame:Hide() end
         return
     end
-    if not self.frame then
+    local creating = not self.frame
+    if creating then
         self.frame = CreateFrame("Frame", "KzzEUIEnhanceEquipmentSets", UIParent)
         self.frame:SetClampedToScreen(true)
         self.frame:EnableMouse(false)
         self.frame:Hide()
-        self:Position()
     end
     local api = C_EquipmentSet
     local ids = api and api.GetEquipmentSetIDs and api.GetEquipmentSetInfo and api.GetEquipmentSetIDs() or {}
     local fontSize = math.floor(K.Clamp(db.fontSize or defaults.fontSize, 9, 24) + .5)
     local opacity = 1 - K.Clamp(db.backgroundTransparency, 0, 100) / 100
-    local size, x, count = fontSize + 9, 0, 0
+    local size = math.max(fontSize + 2, math.floor(K.Clamp(db.backgroundSize, 14, 48) + .5))
+    local x, count = 0, 0
     local function add(id, name, worn, isStrip)
         count = count + 1
         local button = self:Button(count)
@@ -151,7 +164,7 @@ function B:Apply()
         E.ApplyModuleFont(button.label, nil, fontSize)
         button.label:SetTextColor(db.textColor.r, db.textColor.g, db.textColor.b, 1)
         button.label:SetText(isStrip and L["脱"] or tostring(count))
-        local width = math.max(size, math.ceil(button.label:GetStringWidth()) + 6)
+        local width = math.max(size, math.ceil(button.label:GetStringWidth()) + 2)
         button:SetSize(width, size)
         button:ClearAllPoints()
         button:SetPoint("LEFT", self.frame, "LEFT", x, 0)
@@ -170,7 +183,7 @@ function B:Apply()
     add(nil, nil, false, true)
     for i = count+1, #self.buttons do self.buttons[i]:Hide() end
     self.frame:SetSize(x-2, size)
-    if not self.unlockEditing then self:Position() end
+    if creating or not self.unlockEditing then self:Position() end
     self.frame:Show()
 end
 
