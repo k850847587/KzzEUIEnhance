@@ -481,6 +481,39 @@ function U:BuildEaseOptions(parent, y)
     return y
 end
 
+local sceneLabels = {{"outdoor", L["野外"]}, {"party", L["5人本"]},
+    {"raid", L["团队副本"]}, {"pvp", L["战场"]}}
+local function sceneMenu(region, title, get, set)
+    if not region then return end
+    local rows = {}
+    for _, entry in ipairs(sceneLabels) do
+        local key = entry[1]
+        rows[#rows+1] = {type = "toggle", label = entry[2],
+            get = function() return get(key) end,
+            set = function(value) set(key, value) end}
+    end
+    E.BuildInlineCog(region, {title = title, rows = rows})
+end
+
+function U:BuildEquipmentSets(parent, y)
+    local sets = A.EquipmentSets
+    local db = sets:Settings()
+    local function apply() sets:Apply() end
+    local line
+    y, line = row(parent, y,
+        toggle(L["显示装备切换按钮"], db, "enabled", apply),
+        slider(L["按钮文字大小"], db, "fontSize", 9, 24, apply))
+    sceneMenu(line and line._leftRegion, L["装备切换显示场景"],
+        function(key) return db.areas[key] ~= false end,
+        function(key, value) db.areas[key] = value; apply() end)
+    y = row(parent, y,
+        {type="colorpicker", text=L["按钮文字颜色"],
+            getValue=function() return db.textColor.r, db.textColor.g, db.textColor.b end,
+            setValue=function(r, g, b) db.textColor={r=r, g=g, b=b}; apply() end},
+        slider(L["背景透明度（%）"], db, "backgroundTransparency", 0, 100, apply))
+    return note(parent, y, L["数字按装备管理中的套装顺序排列，悬停查看名称，点击换装。「脱」将穿戴的装备放入背包。可在 EUI 解锁模式移动按钮组。"])
+end
+
 function U:BuildNameplates(parent, y)
     local function visibility(key, text, tooltip)
         return {type = "toggle", text = text, tooltip = tooltip,
@@ -492,9 +525,17 @@ function U:BuildNameplates(parent, y)
     y = row(parent, y,
         visibility("all", L["显示所有姓名板"], L["始终显示已启用类别的姓名板，具体可见范围由客户端决定。"]),
         visibility("enemy", L["敌方姓名板"]))
-    y = row(parent, y,
+    local line
+    y, line = row(parent, y,
         visibility("friendly", L["友方姓名板"], L["控制友方玩家姓名板。"]),
-        visibility("npc", L["友方 NPC 姓名板"]))
+        visibility("friendlyNames", L["显示友方玩家名字"], L["控制游戏内友方玩家头顶的名字。"]))
+    local function friendlyMenu(region, key, title)
+        sceneMenu(region, title, function(area) return A.FriendlyArea(key, area) end,
+            function(area, value) A.SetFriendlyArea(key, area, value) end)
+    end
+    friendlyMenu(line and line._leftRegion, "friendly", L["友方姓名板显示场景"])
+    friendlyMenu(line and line._rightRegion, "friendlyNames", L["友方玩家名字显示场景"])
+    y = row(parent, y, visibility("npc", L["友方 NPC 姓名板"]))
     local limit = A.NameplateDistanceLimit()
     return row(parent, y,
         visibility("offscreen", L["显示屏幕外的姓名板"], L["显示与你或队伍成员交战的屏幕外单位的姓名板。"]),
@@ -512,6 +553,7 @@ function U:BuildCooldowns(parent, y)
     y = row(parent, y,
         toggle(L["转化奥金"], db, "arcanite", apply, L["炼金达到 275 且已学配方时提醒。"]),
         toggle(L["筛盐器"], db, "saltShaker", apply, L["制皮达到 250 时提醒，背包缺少筛盐器时标记缺。"]))
+    y = row(parent, y, toggle(L["潜心研究"], db, "diligentStudy", apply, L["传承天赋点出潜心研究后，技能冷却就绪时提醒。"]))
     local tracking = K.db.gatheringTracking
     local function update() K.GatheringTracking:Apply() end
     y = row(parent, y, toggle(L["采集追踪提醒"], tracking, "enabled", function()

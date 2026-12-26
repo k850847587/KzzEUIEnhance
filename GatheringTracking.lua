@@ -161,10 +161,12 @@ K.ProfessionCooldowns=P
 
 local transmute={skill=171,rank=275,spell=17187}
 local shaker={skill=165,rank=250,item=15846,spell=19566}
+local study={tree=1187,node=110284,spell=1225469}
 local watchedSkills={[transmute.skill]=true,[shaker.skill]=true}
 local updateEvents={"SKILL_LINES_CHANGED","SPELLS_CHANGED","NEW_RECIPE_LEARNED","TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE",
     "TRADE_SKILL_UPDATE","BAG_UPDATE_DELAYED","BAG_UPDATE_COOLDOWN","SPELL_UPDATE_COOLDOWN",
-    "ADDON_RESTRICTION_STATE_CHANGED"}
+    "ADDON_RESTRICTION_STATE_CHANGED","TRAIT_CONFIG_UPDATED","TRAIT_CONFIG_CREATED",
+    "TRAIT_NODE_CHANGED","PLAYER_TALENT_UPDATE","PLAYER_SPECIALIZATION_CHANGED"}
 
 local function number(value)
     if K.Plain(value) and type(value)=="number" and value==value and math.abs(value)~=math.huge then return value end
@@ -203,13 +205,28 @@ local function cooldownLeft(start,duration,now,rate)
     return math.max(0,offset+duration/rate)
 end
 
-local function transmuteCooldown(now)
-    local spell=transmute.spell
-    local trades=C_TradeSkillUI
-    if ownProfession(trades) then
-        local left=number(read(trades.GetRecipeCooldown,spell))
-        if left and left>0 then return left end
+local function learnedStudy()
+    local traits=C_Traits
+    local function invested(id)
+        if not number(id) or id<=0 then return end
+        local node=read(traits.GetNodeInfo,id,study.node)
+        if not readableTable(node) then return end
+        local rank=number(node.ranksPurchased) or number(node.currentRank) or number(node.activeRank)
+        if rank then return rank>0 end
     end
+    if traits and traits.GetNodeInfo then
+        local learned=invested(read(traits.GetConfigIDByTreeID,study.tree))
+        if learned~=nil then return learned end
+        local configs=read(traits.GetConfigsByType,3)
+        if readableTable(configs) then
+            for _,id in ipairs(configs) do if invested(id) then return true end end
+        end
+    end
+    return enabled(read(C_SpellBook and C_SpellBook.IsSpellKnown,study.spell))
+        or enabled(read(IsPlayerSpell,study.spell)) or enabled(read(IsSpellKnown,study.spell))
+end
+
+local function spellCooldown(spell,now)
     local spells=C_Spell
     local info=read(spells and spells.GetSpellCooldown,spell)
     local tracked
@@ -226,6 +243,15 @@ local function transmuteCooldown(now)
     if tracked==0 or (readableTable(info) and K.Plain(info.isActive) and info.isActive==false) then return 0 end
     local start,duration,usable=read(GetSpellCooldown,spell)
     if enabled(usable) then return cooldownLeft(start,duration,now) end
+end
+
+local function transmuteCooldown(now)
+    local trades=C_TradeSkillUI
+    if ownProfession(trades) then
+        local left=number(read(trades.GetRecipeCooldown,transmute.spell))
+        if left and left>0 then return left end
+    end
+    return spellCooldown(transmute.spell,now)
 end
 
 local function itemCooldown(fn,item,now)
@@ -276,13 +302,24 @@ function P:Refresh()
             end
         end
     end
+    if settings.diligentStudy and K:CanConfigure() and not UnitIsDeadOrGhost("player") and learnedStudy() then
+        self.eligible=true
+        local now=GetTime()
+        local left=spellCooldown(study.spell,now)
+        if left==0 then
+            warnings.diligentStudy={label=L["潜心研究"],icon=number(read(C_Spell and C_Spell.GetSpellTexture,study.spell))}
+        elseif left and left>0 then
+            local ends=now+left+.2
+            due=math.min(due or ends,ends)
+        end
+    end
     self.warnings=warnings
     self:Schedule(due)
 end
 
 function P:Event(event,unit,_,spell)
     if event=="UNIT_SPELLCAST_SUCCEEDED" and (not K.Plain(unit) or unit~="player"
-        or not K.Plain(spell) or (spell~=transmute.spell and spell~=shaker.spell)) then return end
+        or not K.Plain(spell) or (spell~=transmute.spell and spell~=shaker.spell and spell~=study.spell)) then return end
     if scopeEvents[event] then
         self:Refresh()
     elseif K:CanConfigure() and not self.queued then
@@ -296,7 +333,7 @@ end
 
 function P:Apply()
     local settings=K.db.professionCooldowns
-    local listening=settings.arcanite or settings.saltShaker
+    local listening=settings.arcanite or settings.saltShaker or settings.diligentStudy
     if listening and not self.control then
         self.control=CreateFrame("Frame")
         self.control:SetScript("OnEvent",function(_,event,...) P:Event(event,...) end)

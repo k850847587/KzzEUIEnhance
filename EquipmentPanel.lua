@@ -355,6 +355,7 @@ function P:InspectCurrent()
     local host=self:Host();local unit=host and text(host.unit)
     local guid=unit and text(call(UnitGUID,unit))
     if self.guid~=guid then
+        self.talentRetries=nil
         K:CancelAfter(self.timerKey);self.queued=false
         self.records,self.pending,self.requested={},{},{}
         self.header,self.readyGUID=nil,nil;self.guid=guid
@@ -375,6 +376,7 @@ function P:InspectReady(value)
     self.inspectIdentityPending=nil
     if self.inspectGuard then self.inspectGuard.guid=guid end
     self:InspectCurrent();self.readyGUID=guid;self.pendingInspectGUID=nil
+    self.talentRetries=0
     if self:Visible() and not self.open then self:Open() else self:Queue() end
 end
 function P:Refresh()
@@ -394,6 +396,13 @@ function P:Refresh()
         if record and record.enchant and record.enchant.recordChanged then changed=true end
     end
     self.header=D:Header(unit)
+    if self.isInspect and self.header and self.header.spec==L["天赋待读取"] and (self.talentRetries or 0)<3 then
+        local guid=self.readyGUID
+        self.talentRetries=(self.talentRetries or 0)+1
+        K:After(self.timerKey.."-talent",.3*self.talentRetries,function()
+            if self.open and self.readyGUID==guid then self:Queue() end
+        end)
+    end
     if self:Visible() then self:Background();self:Layout();self:Paint();self:QuietForeign() end
     self:SyncComparison()
     if changed then K:Signal("EQUIPMENT_UNKNOWN") end
@@ -403,6 +412,7 @@ function P:Queue()
     self.queued=true;K:After(self.timerKey,.1,function() self:Refresh() end)
 end
 function P:Close()
+    K:CancelAfter(self.timerKey.."-talent")
     self:SyncInspectGuard()
     self.open=false;K:CancelAfter(self.timerKey);self.queued=false
     self.pending,self.requested={},{}
@@ -453,7 +463,8 @@ function P:ConfigureEvents()
     end
     local relevant=self.isInspect and {"PLAYER_TARGET_CHANGED","GROUP_ROSTER_UPDATE"} or
         {"PLAYER_EQUIPMENT_CHANGED","PLAYER_AVG_ITEM_LEVEL_UPDATE","PLAYER_LEVEL_UP","PLAYER_TALENT_UPDATE",
-        "ACTIVE_TALENT_GROUP_CHANGED","PLAYER_SPECIALIZATION_CHANGED"}
+        "ACTIVE_TALENT_GROUP_CHANGED","PLAYER_SPECIALIZATION_CHANGED","TRAIT_CONFIG_UPDATED",
+        "ACTIVE_COMBAT_CONFIG_CHANGED","TRAIT_CONFIG_LIST_UPDATED"}
     for _,event in ipairs(relevant) do pcall(events.RegisterEvent,events,event) end
     local unit=self.isInspect and self.unit or "player"
     if unit then events:RegisterUnitEvent("UNIT_INVENTORY_CHANGED",unit) end

@@ -11,7 +11,7 @@ if A.shared then
         if not K.db then return end
         KzzEUIEnhanceDB=KzzEUIEnhanceDB or {}
         for _,key in ipairs({"chat","shout","shortcuts","equipmentPanel",
-            "professionCooldowns","gatheringTracking","latency","lootRoll","lootRollResults","cvars","schema"}) do
+            "professionCooldowns","gatheringTracking","latency","lootRoll","lootRollResults","equipmentSets","cvars","schema"}) do
             KzzEUIEnhanceDB[key]=K.Copy(K.db[key])
         end
     end)
@@ -251,7 +251,7 @@ end
 
 local groups={
     {"Chat",L["聊天增强"],{L["聊天输入"],"ChatInput"},{L["聊天快捷条"],"ChatBar"},{L["频道选择"],"Channels"},{L["自动喊话"],"ChatShout"}},
-    {"Character",L["属性面板"],{L["属性面板"],"CharacterPanel"},{L["未知附魔"],"UnknownEnchants"}},
+    {"Character",L["属性面板"],{L["属性面板"],"CharacterPanel"},{L["装备管理"],"EquipmentSets"},{L["未知附魔"],"UnknownEnchants"}},
     {"Ease",L["易用性"],{L["游戏设置"],"EaseOptions"},{L["姓名板"],"Nameplates"}},
     {"Shortcuts",L["快捷按钮"],{L["快捷按钮"],"Shortcuts"}},
     {"Latency",L["延迟容限"],{L["施法延迟容限"],"Latency"},{L["各职业设置"],"Classes"}},

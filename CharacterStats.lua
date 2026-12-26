@@ -15,6 +15,7 @@ local talents = {
     MAGE={L["奥术"],L["火焰"],L["冰霜"]}, WARLOCK={L["痛苦"],L["恶魔学识"],L["毁灭"]},
     DRUID={L["平衡"],L["野性战斗"],L["恢复"]},
 }
+D.talentNames = talents
 -- When talent points are unavailable, only a learned final-tier talent is used.
 local signatures = {
     WARRIOR={{12294,21551,21552,21553},{23881,23892,23893,23894},{23922,23923,23924,23925}},

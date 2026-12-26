@@ -2,15 +2,23 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.29
+    zhCN = [=[KZZ Ellesmere 增强 1.0.30
+2026-12-26
 
-「易用性」新增「姓名板」页，可调整所有、敌方、友方、友方 NPC 和屏幕外姓名板，并保留已有的显示距离设置。
-「单位框体增强 > 德鲁伊法力条」在猎豹、熊和巨熊形态自动显示。支持 EUI 材质、颜色、长度和厚度。长度默认随玩家框体，调整设置时会短暂预览。原有偏移和文字设置继续生效。
+• 友方姓名板和友方玩家名字可分别设置显示范围。点各自的三点菜单，选择野外、5人本、团队副本和战场。
+• 专业提醒新增「潜心研究」。点出传承天赋后，技能冷却就绪时显示提醒。
+• 角色和观察装备列表按天赋投入点数显示主天赋名称，修复专精一栏显示职业名或未识别的问题。
+• 装备管理新增换装按钮，点数字切换对应套装，点「脱」将装备放入背包。战斗中自动隐藏，支持分场景显示和 EUI 解锁移动。
+• 换装按钮默认白字，可调整字号、文字颜色和背景透明度。背景跟随 EUI 强调色，字体、阴影和轮廓跟随 EUI 全局设置。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.29
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.30
+December 26, 2026
 
-The Nameplates page under Convenience groups the game's always-show, enemy, friendly player, friendly NPC and offscreen controls with the existing nameplate distance setting.
-The Druid Mana Bar appears automatically in Cat, Bear and Dire Bear Form. It supports EUI textures, color, length and thickness. Its length matches the player frame by default, and changes briefly preview the bar. Existing offsets and text settings carry over.
+• Friendly nameplates and friendly player names have separate three-dot menus for the open world, five-player dungeons, raids and battlegrounds.
+• Profession Reminders now shows Dedicated Study when the legacy talent is learned and its cooldown is ready.
+• Character and inspection equipment panels now use talent points to identify the primary talent tree, fixing missing or class-only labels.
+• Click a number to equip the corresponding saved set or Off to move worn gear into your bags. The bar hides in combat, supports per-zone visibility and can be moved in EUI Unlock Mode.
+• Equipment buttons default to white text. Adjust text size, text color and background transparency. The bar follows EUI's accent color, global font, shadow and outline.
 ]=],
 }
 

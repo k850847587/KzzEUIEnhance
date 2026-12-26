@@ -211,6 +211,7 @@ end
 local editing=false
 local items={
     {"arcanite",134459,L["奥金"]},{"saltShaker",132836,L["筛盐"]},
+    {"diligentStudy",133740,L["潜心研究"]},
     {"mining","Interface\\Icons\\Trade_Mining",L["寻找矿脉"],true},
     {"herbalism","Interface\\Icons\\Trade_Herbalism",L["寻找草药"],true},
 }
@@ -250,6 +251,9 @@ function A.DrawProfession()
             f.label:SetText((preview or warning.badge) and short.." · "..state or short)
             f.icon:SetSize(size,size)
             local texture=not preview and warning.icon or item[2]
+            if item[1]=="diligentStudy" and C_Spell and C_Spell.GetSpellTexture and preview then
+                texture=K.Number(C_Spell.GetSpellTexture(1225469),texture)
+            end
             if texture~=f.textureID then f.texture:SetTexture(texture);f.textureID=texture end
             if not preview then K.ButtonGlow:Start(f.icon) end
             local w=math.max(size,f.label:GetStringWidth()+6)
@@ -334,17 +338,26 @@ local shortcutsDef = savedElement(shortcuts, "shortcuts", "KzzEUI_Shortcuts", L[
 watchedElements[shortcutsDef.key] = shortcutsDef
 hooksecurefunc(shortcuts, "Apply", function() queueMoverRefresh(shortcutsDef) end)
 
+local sets = A.EquipmentSets
+local setsDef = savedElement(sets, "equipmentSets", "KzzEUI_EquipmentSets", L["装备切换按钮"], 714, {
+    isHidden = function() return not (sets.frame and sets.frame:IsShown()) end,
+})
+watchedElements[setsDef.key] = setsDef
+hooksecurefunc(sets, "Apply", function() queueMoverRefresh(setsDef) end)
+
 for _, event in ipairs({"DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED"}) do
     K:On(event, chat, function()
         queueMoverRefresh(chatDef)
         queueMoverRefresh(shortcutsDef)
+        queueMoverRefresh(setsDef)
     end)
 end
 
 K:On("PLAYER_LOGIN",A,function()
     syncChat()
     placeChat();placeProfession();A.DrawProfession()
-    E:RegisterUnlockElements({chatDef,profDef,rollDef,shortcutsDef},addon)
+    sets:Apply()
+    E:RegisterUnlockElements({chatDef,profDef,rollDef,shortcutsDef,setsDef},addon)
     E:RegisterUnlockModeListener(addon,function(active)
         editing=active
         if active then watchMovers() else placeChat();placeProfession() end
@@ -353,5 +366,7 @@ K:On("PLAYER_LOGIN",A,function()
         results:Apply()
         shortcuts.unlockEditing = active
         shortcuts:Apply()
+        sets.unlockEditing = active
+        sets:Apply()
     end)
 end)

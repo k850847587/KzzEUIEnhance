@@ -144,30 +144,120 @@ function D:Read(slot,label,unit)
     record.enchant=self:Enchant(record)
     return record
 end
+-- Forever stores three classic talent trees as groups in one combat config.
+-- Inspect data belongs to the last INSPECT_READY unit, never the player's config.
+local function primaryTree(configID)
+    local traits=C_Traits
+    if not traits or not configID then return end
+    local config=tableValue(call(traits.GetConfigInfo,configID))
+    local trees=config and tableValue(config.treeIDs)
+    local tree=trees and number(trees[1])
+    local groups=tree and tableValue(call(traits.GetGroupDisplayInfoByTreeID,tree))
+    if not groups or #groups<3 then return end
+    local ids,byID={},{}
+    for i,group in ipairs(groups) do
+        local id=tableValue(group) and number(group.groupID)
+        if id and text(group.displayName) then
+            ids[#ids+1]=id
+            byID[id]={name=group.displayName,order=number(group.orderIndex) or i,icon=asset(group.iconID)}
+        end
+    end
+    if #ids<3 then return end
+    local best,spent,received=nil,0,0
+    local currency=tableValue(call(traits.GetGroupCurrencyInfo,configID,ids))
+    for _,entry in ipairs(currency or {}) do
+        local group=tableValue(entry) and byID[number(entry.traitNodeGroupID)]
+        local values=group and tableValue(entry.currencyInfos)
+        if values and tableValue(values[1]) then
+            local points=number(values[1].spent)
+            if points then
+                received=received+1
+                if points>spent or (points==spent and best and group.order<best.order) then
+                    best,spent=group,points
+                end
+            end
+        end
+    end
+    if received==#ids then
+        if best then return best.name,best.icon end
+        if configID>0 then return L["未分配"] end
+    end
+
+    -- Some inspect responses include purchased ranks before currency totals.
+    local nodes=tableValue(call(traits.GetTreeNodes,tree))
+    if not nodes or #nodes==0 then return end
+    best,spent=nil,0
+    for _,nodeID in ipairs(nodes) do
+        local node=tableValue(call(traits.GetNodeInfo,configID,nodeID))
+        local rank=node and (number(node.ranksPurchased) or number(node.currentRank))
+        local membership=node and tableValue(node.groupIDs)
+        if rank and rank>0 and membership then
+            for _,id in ipairs(membership) do
+                local group=byID[number(id)]
+                if group then
+                    group.points=(group.points or 0)+rank
+                    if group.points>spent or (group.points==spent and best and group.order<best.order) then
+                        best,spent=group,group.points
+                    end
+                    break
+                end
+            end
+        end
+    end
+    if best then return best.name,best.icon end
+end
+
+local function talentName(unit,className,class)
+    local inspect=unit~="player"
+    local specs=C_SpecializationInfo
+    local configID
+    if inspect then
+        if call(C_Traits and C_Traits.HasValidInspectData)==false then return end
+        configID=Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
+    else
+        configID=number(call(C_ClassTalents and C_ClassTalents.GetActiveConfigID))
+        if not configID then
+            local group=number(call(specs and specs.GetActiveSpecGroup))
+            configID=group and number(call(specs and specs.GetCombatConfigIDForSpecGroup,group))
+        end
+    end
+    local name,icon=primaryTree(configID)
+    if name and name~=className and name~=class then return name,icon end
+
+    local getTab=specs and specs.GetTalentTabInfo or GetTalentTabInfo
+    local group=number(call(specs and specs.GetActiveSpecGroup or GetActiveTalentGroup,inspect))
+    local highest,complete=0,true
+    for index=1,3 do
+        local id,value,texture,_,points=call(getTab,index,inspect,false,group)
+        if tableValue(id) then value,texture,points=id.name,id.icon or id.iconID,id.pointsSpent
+        elseif text(id) then value,texture,points=id,value,texture end
+        points=number(points)
+        if not text(value) or not points or value==className or value==class then complete=false
+        elseif points>highest then name,icon,highest=value,asset(texture),points end
+    end
+    if complete then return highest>0 and name or L["未分配"],icon end
+    if inspect then
+        local id=number(call(specs and specs.GetInspectSpecialization or GetInspectSpecialization,unit))
+        if id and id>0 then
+            local _,value,_,image=call(specs and specs.GetSpecializationInfoByID or GetSpecializationInfoByID,id)
+            if text(value) and value~=className and value~=class then return value,asset(image) end
+        end
+    else
+        local provider=K.CharacterStats
+        local names=provider and provider.talentNames and provider.talentNames[class]
+        local index=names and number(call(provider.TalentTree,provider))
+        if index and names[index] then return names[index] end
+    end
+end
+
 function D:InspectHeader(unit)
     if InCombatLockdown() then return end
     local name,realm=call(UnitName,unit);name,realm=text(name),text(realm) or text(call(GetRealmName))
-    local className,class,classID=call(UnitClass,unit)
-    local specs=C_SpecializationInfo
-    local group=number(call(specs and specs.GetActiveSpecGroup,true))
-    local specName,specIcon,highest,complete=nil,nil,0,true
-    for index=1,3 do
-        local _,value,_,icon,_,_,points=call(specs and specs.GetSpecializationInfo,index,true,false,unit,nil,group,number(classID))
-        value,points=text(value),number(points)
-        if not value or not points then complete=false
-        elseif points>highest then specName,specIcon,highest=value,asset(icon),points end
-    end
-    if not complete then specName,specIcon=nil,nil end
-    if not specName then
-        local id=number(call(specs and specs.GetInspectSpecialization or GetInspectSpecialization,unit))
-        if id and id>0 then
-            local _,value,_,icon=call(specs and specs.GetSpecializationInfoByID or GetSpecializationInfoByID,id)
-            specName,specIcon=text(value),asset(icon)
-        end
-    end
+    local className,class=call(UnitClass,unit)
+    local specName,specIcon=talentName(unit,text(className),text(class))
     return {name=name and (name..(realm and " "..realm or "")) or L["角色信息待读取"],level=number(call(UnitLevel,unit)),
         class=text(class),className=text(className),ilevel=number(call(C_PaperDollInfo and C_PaperDollInfo.GetInspectItemLevel,unit)),
-        spec=specName or (complete and L["未分配"] or L["未识别"]),specIcon=specIcon}
+        spec=specName or L["天赋待读取"],specIcon=specIcon}
 end
 function D:Header(unit)
     if InCombatLockdown() then return self.header end
@@ -182,21 +272,11 @@ function D:Header(unit)
     local previous=self.header
     local className,class=call(UnitClass,"player")
     local _,equipped=call(C_PaperDollInfo and C_PaperDollInfo.GetAverageItemLevel or GetAverageItemLevel)
-    local group=number(call(C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup))
-    local provider=K.CharacterStats
-    local spec=provider and tableValue(call(provider.GetTalentGroupInfo,provider,group))
-    local specName=spec and text(spec.name);local specIcon=spec and asset(spec.icon)
-    if not specName and provider then
-        local profile=tableValue(call(provider.GetProfile,provider))
-        if profile and number(profile.tree) then
-            local value=call(C_SpecializationInfo and C_SpecializationInfo.GetTalentTabInfo or GetTalentTabInfo,profile.tree)
-            specName=type(value)=="table" and K.Plain(value) and text(value.name) or text(value)
-        end
-    end
+    local specName,specIcon=talentName("player",text(className),text(class))
     self.header={name=name and (name..(realm and " "..realm or "")) or (previous and previous.name) or L["自己"],
         level=number(call(UnitLevel,"player")) or (previous and previous.level),
         class=text(class) or (previous and previous.class),className=text(className) or (previous and previous.className),
-        ilevel=number(equipped),spec=specName and L[specName] or L["未识别"],specIcon=specIcon}
+        ilevel=number(equipped),spec=specName or L["天赋待读取"],specIcon=specIcon}
     return self.header
 end
 function D:Source(id)

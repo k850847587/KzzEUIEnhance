@@ -9,6 +9,7 @@ local visibility = {
     all = {"nameplateShowAll"},
     enemy = {"nameplateShowEnemies"},
     friendly = {"nameplateShowFriendlyPlayers", "nameplateShowFriends"},
+    friendlyNames = {"UnitNameFriendlyPlayerName"},
     npc = {"nameplateShowFriendlyNpcs", "nameplateShowFriendlyNPCs"},
     offscreen = {"nameplateShowOffscreen"},
 }
@@ -35,7 +36,28 @@ local function liveVisibility(option)
     end
 end
 
+function A.DisplayScene()
+    local _, kind, _, _, capacity = GetInstanceInfo()
+    if not K.Plain(kind) then return end
+    if kind == "none" then return "outdoor" end
+    if kind == "raid" or kind == "party" and K.Number(capacity, 0) >= 10 then return "raid" end
+    if kind == "party" or kind == "scenario" then return "party" end
+    if kind == "pvp" then return "pvp" end
+end
+
+function A.SceneVisible(settings)
+    local scene = A.DisplayScene()
+    return settings.enabled and (not scene or settings.areas[scene] ~= false)
+end
+
+local function rules(option)
+    local db = KzzEUIEnhanceDB
+    return db and db.friendlyVisibility and db.friendlyVisibility[option]
+end
+
 function A.NameplateVisibility(option)
+    local rule = rules(option)
+    if rule then return rule.enabled end
     local _, enabled = liveVisibility(option)
     return enabled
 end
@@ -58,8 +80,44 @@ function A.NameplateVisibilityBlock(option)
     end
 end
 
+local function applyFriendly()
+    for _, option in ipairs({"friendly", "friendlyNames"}) do
+        local rule = rules(option)
+        if rule and not InCombatLockdown() and not A.NameplateVisibilityBlock(option) then
+            local name, current = liveVisibility(option)
+            local wanted = A.SceneVisible(rule)
+            if name and current ~= wanted then K.CVars:Write(name, wanted and "1" or "0", true) end
+        end
+    end
+end
+
+local function savedVisibility(option)
+    local db = KzzEUIEnhanceDB
+    db.friendlyVisibility = db.friendlyVisibility or {}
+    if not db.friendlyVisibility[option] then
+        db.friendlyVisibility[option] = {enabled = A.NameplateVisibility(option) == true, areas = {}}
+    end
+    return db.friendlyVisibility[option]
+end
+
+function A.FriendlyArea(option, key)
+    local rule = rules(option)
+    return not rule or rule.areas[key] ~= false
+end
+
+function A.SetFriendlyArea(option, key, value)
+    savedVisibility(option).areas[key] = value
+    applyFriendly()
+end
+
 function A.SetNameplateVisibility(option, enabled)
     if A.NameplateVisibilityBlock(option) then refreshPage(); return end
+    if option == "friendly" or option == "friendlyNames" then
+        savedVisibility(option).enabled = enabled
+        applyFriendly()
+        refreshPage()
+        return
+    end
     if InCombatLockdown() then
         pendingVisibility[option] = enabled
         refreshPage()
@@ -123,6 +181,7 @@ local function restore()
     if type(db.nameplateShowAll) == "boolean" and pendingVisibility.all == nil then
         A.SetNameplateVisibility("all", db.nameplateShowAll)
     end
+    applyFriendly()
 end
 
 K:On("PLAYER_LOGIN", owner, function() K:After(job, 0.5, restore) end)
@@ -133,9 +192,15 @@ K:On("PLAYER_REGEN_ENABLED", owner, function()
     local choices = pendingVisibility
     pendingVisibility = {}
     for option, enabled in pairs(choices) do A.SetNameplateVisibility(option, enabled) end
+    applyFriendly()
     refreshPage()
 end)
-K:On("PLAYER_ENTERING_WORLD", owner, refreshPage)
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_DIFFICULTY_CHANGED"}) do
+    K:On(event, owner, function()
+        K:After(job .. "Area", .15, applyFriendly)
+        refreshPage()
+    end)
+end
 K:On("PLAYER_REGEN_DISABLED", owner, refreshPage)
 K:On("PLAYER_LOGOUT", owner, function()
     local db = KzzEUIEnhanceDB
@@ -145,12 +210,13 @@ K:On("PLAYER_LOGOUT", owner, function()
     end
 end)
 
--- Reapply only this explicit choice after the native Nameplates module
--- initializes its CVar, including when that module is loaded after us.
+-- Native EUI may restore names after its own module loads or the zone changes.
 if E.SetCVar then
     hooksecurefunc(E, "SetCVar", function(name, _, source)
         if source == "EllesmereUINameplates" and (name == key or name == visibility.all[1]) then
             K:After(job, 0, restore)
+        elseif source == "EllesmereUINameplates" and type(name) == "string" and watched[name:lower()] then
+            K:After(job .. "Area", 0, applyFriendly)
         end
     end)
 end
