@@ -197,6 +197,8 @@ function P:Create()
         self.specMask,self.specMaskInfo=mask,maskInfo
         local ring=f:CreateTexture(nil,"OVERLAY",nil,2)
         if eui.StockAtlas then eui.StockAtlas(ring,atlas) else ring:SetAtlas(atlas) end
+        ring:SetVertexColor(eui.GetAccentColor())
+        if eui.RegAccent then eui.RegAccent({type="vertex",obj=ring}) end
         ring:SetPoint("TOPLEFT",self.specArt)
         ring:Hide()
         self.specRing=ring
@@ -250,7 +252,7 @@ function P:Layout()
     local width=K.Clamp(db.width,240,520);local height=math.max(180,number(call(host.GetHeight,host)) or 500)
     self.window:ClearAllPoints();self.window:SetPoint("TOPLEFT",anchor,"TOPRIGHT",4,0)
     self.window:SetPoint("BOTTOMLEFT",anchor,"BOTTOMRIGHT",4,0);self.window:SetWidth(width)
-    local headerBottom=50
+    local headerBottom=56
     local bodyTop,footerSpace=headerBottom+5,33
     local rowHeight=math.max(6,(height-bodyTop-footerSpace)/#D.slots)
     local fs=math.max(9,math.min(K.Clamp(db.fontSize,10,18),rowHeight-4))
@@ -258,11 +260,11 @@ function P:Layout()
     self.name:SetFont(path,fs+2,"OUTLINE");self.name:SetWidth(width-40)
     self.line:SetPoint("TOPLEFT",4,-headerBottom);self.line:SetPoint("TOPRIGHT",-4,-headerBottom);self.line:SetHeight(1)
     self.level:SetFont(path,fs,"OUTLINE");self.level:ClearAllPoints()
-    self.level:SetPoint("BOTTOMLEFT",self.line,"TOPLEFT",2,3);self.level:SetWidth(width*.5)
+    self.level:SetPoint("BOTTOMLEFT",self.line,"TOPLEFT",2,5);self.level:SetWidth(width*.5)
     self.spec:SetFont(path,fs,"OUTLINE");self.spec:ClearAllPoints()
-    self.spec:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",-2,3)
+    self.spec:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",-2,5)
     self.headerWidth=width-16
-    self.specSize=math.floor(fs+2)
+    self.specSize=math.floor(fs+6)
     self.specTitle:SetFont(path,fs,"OUTLINE")
     self.specArt:SetSize(self.specSize,self.specSize)
     if self.specRing then
@@ -296,12 +298,12 @@ function P:Paint()
     self.name:SetTextColor(class and class.r or 1,class and class.g or .82,class and class.b or 0)
     self.level:SetText(L["|cffffff00装等：|r"]..(h.ilevel and string.format("%.2f",h.ilevel) or "—"))
     local available=math.max(1,(self.headerWidth or 224)-stringWidth(self.level))
-    local hasArt=h.specIcon~=nil and available>(self.specSize or 15)+32
+    local hasArt=h.specIcon~=nil and available>self.specSize+32
     self.specArt:SetShown(hasArt)
     if self.specRing then self.specRing:SetShown(hasArt) end
     if hasArt then
         self.specArt:SetTexture(h.specIcon)
-        available=available-(self.specSize or 15)-6
+        available=available-self.specSize-6
     end
     self.spec:SetWidth(available)
     self.spec:SetText(h.spec)
