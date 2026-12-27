@@ -45,21 +45,22 @@ function S:Selection()
         end
     end
     profile = D:GetProfile(mode)
-    local bucket = settings.auto and ("talent:" .. talentSlot() .. ":" .. (profile.tree or "unknown") .. ":" .. mode)
-        or ("manual:" .. mode)
-    local fields = type(character) == "table" and type(character.fields) == "table" and character.fields[bucket]
-    return profile, modes, bucket, type(fields) == "table" and fields or nil, id
+    local spec = A.TalentIdentity:ForProfile(profile)
+    local bucket, previous
+    if not settings.auto then
+        bucket = "manual:" .. mode
+    elseif spec then
+        bucket = "spec:" .. spec
+        previous = "talent:" .. talentSlot() .. ":" .. (profile.tree or "unknown") .. ":" .. mode
+    end
+    local choices = type(character) == "table" and character.fields
+    local fields = type(choices) == "table" and (choices[bucket] or choices[previous])
+    return profile, modes, bucket, type(fields) == "table" and fields or nil, id, previous
 end
 
 function S:TalentLabel(profile)
-    if not profile then return L["天赋未识别"] end
-    local specIDs = E.ForeverClassSpecIDs and E.ForeverClassSpecIDs(profile.class)
-    local id = specIDs and profile.tree and specIDs[profile.tree]
-    if id and GetSpecializationInfoByID then
-        local _, name = GetSpecializationInfoByID(id)
-        if K.Plain(name) and type(name) == "string" and name ~= "" then return name end
-    end
-    return profile.tree and L["天赋 %d"]:format(profile.tree) or L["天赋未识别"]
+    local _, name = A.TalentIdentity:ForProfile(profile)
+    return name or L["天赋未识别"]
 end
 
 function S:NativeReady()
@@ -174,13 +175,22 @@ function S:Refresh()
         end
         return
     end
-    local profile, _, bucket, legacy, id = self:Selection()
-    if not id or not profile then return end
+    local profile, _, bucket, legacy, id, previous = self:Selection()
+    if not id or not profile or not bucket then
+        self.active, self.hidden, self.bucket = nil, nil, nil
+        return
+    end
     if self.active == id and self.bucket == bucket and self.profileName == profileName then return end
     local character = settings.characters[id]
     if type(character) ~= "table" then character = {}; settings.characters[id] = character end
     character.nativeHidden = character.nativeHidden or {}
     local hidden = character.nativeHidden[bucket]
+    -- Seed each new spec independently from the old slot. Never alias cat and bear.
+    local prior = previous and character.nativeHidden[previous]
+    if not hidden and type(prior) == "table" then
+        hidden = K.Copy(prior)
+        character.nativeHidden[bucket] = hidden
+    end
     if not hidden then
         hidden = {}
         local preset = presets[profile.mode]

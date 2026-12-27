@@ -2,19 +2,19 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.32
-2026-12-26
+    zhCN = [=[KZZ Ellesmere 增强 1.0.33
+2026-12-27
 
-• 当前穿戴套装的数字和边框默认显示暴雪黄。可单独调整这两处的颜色，或一键恢复暴雪黄。背景继续使用 EUI 强调色。
-• 次要属性改用 EUI 原生选项。点击「选择属性」打开 EUI 勾选面板，数值、排序、颜色和排版由 EUI 处理。
-• 属性方案可按天赋自动切换，也可手动选择。关闭方案后恢复原来的 EUI 勾选项。
+• 次要属性自动方案按当前角色的专精保存，切换天赋时自动应用。猫德、熊德、奶德、鸟德分别记录，变形时沿用当前方案。
+• 首次识别新专精时沿用原天赋栏的勾选记录。猫德与熊德可以分别修改，手动方案继续按类别保存。
+• 自己和观察对象的装备列表使用现代边框，专精图标缩放 30%。观察数据不足时，野性天赋保留通用名称。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.32
-December 26, 2026
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.33
+December 27, 2026
 
-• The equipped set number and border now use Blizzard yellow by default. Customize their shared color or reset it with one click. The background still follows the EUI accent color.
-• Choose stats opens EUI’s native picker. EUI handles stat values, order, colors and layout.
-• Switch stat selections by talent build or choose a profile manually. Turning profiles off restores your prior EUI selection.
+• Automatic secondary stat selections are now saved per character and spec. Cat, Bear, Restoration and Balance have separate selections. Shapeshifting keeps the active selection.
+• Each spec starts with a copy of its previous talent slot settings when available. Manual profiles still use the selected category.
+• Player and inspect equipment panels use modern spec icon borders and 30% icon zoom. Incomplete inspect data keeps the generic Feral label.
 ]=],
 }
 

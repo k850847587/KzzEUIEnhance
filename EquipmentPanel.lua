@@ -179,6 +179,28 @@ function P:Create()
     self.name:SetHeight(22)
     self.name:SetPoint("TOPLEFT",title,"TOPLEFT",31,-6)
     self.level=font(f,13);self.spec=font(f,13);self.spec:SetJustifyH("RIGHT")
+    self.specTitle=font(f,13)
+    self.specTitle:SetText(L["|cffffff00专精：|r"])
+    self.specArt=f:CreateTexture(nil,"ARTWORK")
+    self.specArt:SetPoint("RIGHT",self.spec,"LEFT",-3,0)
+    self.specArt:SetTexCoord(.075,.925,.075,.925)
+    self.specArt:Hide()
+    local eui=EllesmereUI
+    local atlas="UI-HUD-ActionBar-IconFrame"
+    local getInfo=eui.StockAtlasInfo or (C_Texture and C_Texture.GetAtlasInfo)
+    local maskInfo=call(getInfo,atlas.."-Mask")
+    if maskInfo and call(getInfo,atlas) then
+        local mask=f:CreateMaskTexture()
+        if eui.StockMask then eui.StockMask(mask,atlas.."-Mask") else mask:SetAtlas(atlas.."-Mask") end
+        mask:SetPoint("CENTER",self.specArt)
+        self.specArt:AddMaskTexture(mask)
+        self.specMask,self.specMaskInfo=mask,maskInfo
+        local ring=f:CreateTexture(nil,"OVERLAY",nil,2)
+        if eui.StockAtlas then eui.StockAtlas(ring,atlas) else ring:SetAtlas(atlas) end
+        ring:SetPoint("TOPLEFT",self.specArt)
+        ring:Hide()
+        self.specRing=ring
+    end
     self.line=f:CreateTexture(nil,"BORDER");self.line:SetColorTexture(.3,.3,.3,.55)
     self.footerLine=f:CreateTexture(nil,"BORDER");self.footerLine:SetColorTexture(.3,.3,.3,.55)
     self.footer=font(f,12);self.footer:SetTextColor(.65,.7,.76)
@@ -241,6 +263,14 @@ function P:Layout()
     self.spec:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",-2,3)
     self.headerWidth=width-16
     self.specSize=math.floor(fs+2)
+    self.specTitle:SetFont(path,fs,"OUTLINE")
+    self.specArt:SetSize(self.specSize,self.specSize)
+    if self.specRing then
+        local scale=self.specSize/45
+        self.specRing:SetSize(46*scale,45*scale)
+        local info=self.specMaskInfo
+        self.specMask:SetSize((info.width or 45)*scale,(info.height or 45)*scale)
+    end
     self.footerLine:SetPoint("BOTTOMLEFT",4,footerSpace-2);self.footerLine:SetPoint("BOTTOMRIGHT",-4,footerSpace-2);self.footerLine:SetHeight(1)
     self.footer:SetFont(path,fs,"OUTLINE");self.footer:ClearAllPoints()
     self.footer:SetPoint("LEFT",self.window,"BOTTOMLEFT",6,(footerSpace-2)/2);self.footer:SetWidth(width-12)
@@ -265,13 +295,21 @@ function P:Paint()
     self.name:SetText(h.name..(h.level and " ("..h.level..")" or ""))
     self.name:SetTextColor(class and class.r or 1,class and class.g or .82,class and class.b or 0)
     self.level:SetText(L["|cffffff00装等：|r"]..(h.ilevel and string.format("%.2f",h.ilevel) or "—"))
-    local size=self.specSize or 15
-    local icon=h.specIcon and ("|T%s:%d:%d:0:0|t "):format(h.specIcon,size,size) or ""
-    local talent=icon..h.spec
     local available=math.max(1,(self.headerWidth or 224)-stringWidth(self.level))
+    local hasArt=h.specIcon~=nil and available>(self.specSize or 15)+32
+    self.specArt:SetShown(hasArt)
+    if self.specRing then self.specRing:SetShown(hasArt) end
+    if hasArt then
+        self.specArt:SetTexture(h.specIcon)
+        available=available-(self.specSize or 15)-6
+    end
     self.spec:SetWidth(available)
-    self.spec:SetText(L["|cffffff00专精：|r"]..talent)
-    if stringWidth(self.spec)>available then self.spec:SetText(talent) end
+    self.spec:SetText(h.spec)
+    local width=math.max(1,stringWidth(self.spec))
+    self.spec:SetWidth(math.min(width,available))
+    self.specTitle:ClearAllPoints()
+    self.specTitle:SetPoint("RIGHT",hasArt and self.specArt or self.spec,"LEFT",hasArt and -3 or 0,0)
+    self.specTitle:SetShown(width+stringWidth(self.specTitle)<=available)
     local coords=h.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[h.class]
     self.classIcon:SetShown(coords~=nil);if coords then self.classIcon:SetTexCoord(unpack(coords)) end
     local sets,seen={},{}

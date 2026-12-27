@@ -635,7 +635,7 @@ function U:BuildSecondaryStats(parent, y)
             disabled=function() return not E._ShowStatPicker end,
             onClick=function() if E._ShowStatPicker then E._ShowStatPicker(pickerRow._rightRegion) end end})
     local auto = toggle(L["按天赋自动选择"], db, "auto", apply,
-        L["每套天赋分别记住你勾选的属性，切换天赋后自动应用。"])
+        L["按专精分别保存勾选项。猫德、熊德独立保存，变形不切换方案。"])
     auto.disabled = function() return not db.enabled or not profile end
     y = row(parent, y, toggle(L["启用属性方案"], db, "enabled", apply, L["关闭后恢复启用前的 EUI 属性勾选。"]), auto)
     y = row(parent, y, {type = "dropdown", text = L["增长方向"], order = {"up", "down"},
@@ -649,7 +649,7 @@ function U:BuildSecondaryStats(parent, y)
     local labels = {}
     for _, mode in ipairs(D.modes) do labels[mode.key] = L[mode.name] end
     if db.auto then
-        y = note(parent, y, L["当前天赋 %s · %s"]:format(stats:TalentLabel(profile), labels[profile.mode]))
+        y = note(parent, y, L["当前天赋："] .. stats:TalentLabel(profile))
     else
         y = row(parent, y, {type = "dropdown", text = L["属性方案"], values = labels, order = modes,
             getValue = function() return profile.mode end,

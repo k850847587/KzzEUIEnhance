@@ -187,6 +187,7 @@ local function primaryTree(configID,class)
     table.sort(ids,function(a,b) return byID[a].order<byID[b].order end)
     for index,id in ipairs(ids) do
         local group=byID[id]
+        group.index=index
         group.icon=treeIcon(class,index,group.icon)
     end
     local best,spent,received=nil,0,0
@@ -205,7 +206,7 @@ local function primaryTree(configID,class)
         end
     end
     if received==#ids then
-        if best then return best.name,best.icon end
+        if best then return best.name,best.icon,best.index end
         if configID>0 then return L["未分配"] end
     end
 
@@ -230,7 +231,7 @@ local function primaryTree(configID,class)
             end
         end
     end
-    if best then return best.name,best.icon end
+    if best then return best.name,best.icon,best.index end
 end
 
 local function talentName(unit,className,class)
@@ -247,21 +248,34 @@ local function talentName(unit,className,class)
             configID=group and number(call(specs and specs.GetCombatConfigIDForSpecGroup,group))
         end
     end
-    local name,icon=primaryTree(configID,class)
-    if name and name~=className and name~=class then return name,icon end
+    local function describe(index,name,icon)
+        if class=="DRUID" and index then
+            local key,label=A.TalentIdentity:Identify(class,index,configID,inspect)
+            if key=="DRUID:bear" then icon="Interface\\Icons\\Ability_Racial_BearForm"
+            elseif key=="DRUID:cat" then icon=treeIcon(class,2) end
+            return label or name,icon
+        end
+        return name,icon
+    end
+    local name,icon,tree=primaryTree(configID,class)
+    if name and name~=className and name~=class then return describe(tree,name,icon) end
 
     local getTab=specs and specs.GetTalentTabInfo or GetTalentTabInfo
     local group=number(call(specs and specs.GetActiveSpecGroup or GetActiveTalentGroup,inspect))
     local highest,complete=0,true
+    local mainTab
     for index=1,3 do
         local id,value,texture,_,points=call(getTab,index,inspect,false,group)
         if tableValue(id) then value,texture,points=id.name,id.icon or id.iconID,id.pointsSpent
         elseif text(id) then value,texture,points=id,value,texture end
         points=number(points)
         if not text(value) or not points or value==className or value==class then complete=false
-        elseif points>highest then name,icon,highest=value,treeIcon(class,index,texture),points end
+        elseif points>highest then name,icon,highest,mainTab=value,treeIcon(class,index,texture),points,index end
     end
-    if complete then return highest>0 and name or L["未分配"],icon end
+    if complete then
+        if highest>0 then return describe(mainTab,name,icon) end
+        return L["未分配"]
+    end
     if inspect then
         local id=number(call(specs and specs.GetInspectSpecialization or GetInspectSpecialization,unit))
         if id and id>0 then
@@ -272,7 +286,7 @@ local function talentName(unit,className,class)
         local provider=K.CharacterStats
         local names=provider and provider.talentNames and provider.talentNames[class]
         local index=names and number(call(provider.TalentTree,provider))
-        if index and names[index] then return names[index],treeIcon(class,index) end
+        if index and names[index] then return describe(index,names[index],treeIcon(class,index)) end
     end
 end
 
