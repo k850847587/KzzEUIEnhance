@@ -211,7 +211,7 @@ function P:Create()
         row.tag=CreateFrame("Frame",nil,row,"BackdropTemplate")
         row.tag:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
         row.tag:SetBackdropColor(0,.12,.13,.2);row.tag:SetBackdropBorderColor(0,.8,.85,.5)
-        row.tag.text=font(row.tag,13);row.tag.text:SetPoint("CENTER");row.tag.text:SetText(row.label);row.tag.text:SetTextColor(0,1,1,.9)
+        row.tag.text=font(row.tag,13);row.tag.text:SetPoint("CENTER");row.tag.text:SetText(row.label)
         row.link=CreateFrame("Button",nil,row);row.level=font(row.link,13);row.name=font(row.link,13)
         row.name:SetJustifyH("LEFT")
         row.link:SetScript("OnEnter",function() self:Tooltip(row) end)
@@ -227,6 +227,11 @@ function P:Create()
         row.enchant:SetScript("OnLeave",function() GameTooltip:Hide() end)
         self.rows[slot[1]]=row
     end
+    local function tintSlots(r,g,b)
+        for _,row in pairs(self.rows) do row.tag.text:SetTextColor(r,g,b,.9) end
+    end
+    tintSlots(eui.GetAccentColor())
+    if eui.RegAccent then eui.RegAccent({type="callback",fn=tintSlots}) end
     f:HookScript("OnSizeChanged",function() if self.open and not self.layoutBusy then self:Layout() end end)
 end
 local function stringWidth(label)
@@ -264,7 +269,7 @@ function P:Layout()
     self.spec:SetFont(path,fs,"OUTLINE");self.spec:ClearAllPoints()
     self.spec:SetPoint("BOTTOMRIGHT",self.line,"TOPRIGHT",-2,5)
     self.headerWidth=width-16
-    self.specSize=math.floor(fs+6)
+    self.specSize=18
     self.specTitle:SetFont(path,fs,"OUTLINE")
     self.specArt:SetSize(self.specSize,self.specSize)
     if self.specRing then
@@ -318,7 +323,6 @@ function P:Paint()
     for _,slot in ipairs(D.slots) do
         local row=self.rows[slot[1]];local data=self.records[slot[1]];row.data=data
         local empty=data and data.empty
-        row.tag.text:SetTextColor(empty and .4 or 0,empty and .4 or 1,empty and .4 or 1,.9)
         row.level:SetText(data and data.level and tostring(math.floor(data.level+.5)) or "")
         row.level:SetTextColor(1,1,1)
         row.name:SetText(empty and "" or data and data.name and ("["..data.name.."]") or "—")

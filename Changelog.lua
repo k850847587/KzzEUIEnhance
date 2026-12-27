@@ -2,17 +2,17 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.34
+    zhCN = [=[KZZ Ellesmere 增强 1.0.35
 2026-12-27
 
-• 角色、观察和自身对比面板的专精图标放大 4 像素，保留 30% 缩放，现代边框颜色跟随 EUI 强调色。
-• 增加标题区间距，窄面板优先保留专精图标和天赋名称。
+• 角色、观察和自身对比面板的专精图标固定为 18 像素。调整装备列表字号时，图标大小保持一致。
+• 头部、颈部、肩部等装备部位文字跟随 EUI 强调色，修改主题颜色后即时更新。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.34
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.35
 December 27, 2026
 
-• Enlarged the specialization icons by 4 pixels in the character, inspect and self-comparison panels. The modern border follows the live EUI accent color, and icon zoom remains at 30%.
-• Added header spacing and prioritized the spec icon and name in narrow panels.
+• Spec icons stay at 18 pixels in the character, inspect and self-comparison panels across all equipment font sizes.
+• Equipment slot labels such as Head, Neck and Shoulders now follow the live EUI accent color.
 ]=],
 }
 
