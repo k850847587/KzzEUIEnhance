@@ -7,7 +7,8 @@ A.QuestTurnIns = M
 
 local plates, ready, finishers = {}, {}, {}
 local markers = setmetatable({}, {__mode = "k"})
-local binding, previewGUID, pending, active
+local binding, libDB, previewGUID, pending, active
+local offers, known = {}, {}
 local refreshKey = addonName.."QuestTurnIns"
 local previewKey = refreshKey.."Preview"
 
@@ -17,6 +18,7 @@ function M:Settings()
     if type(root.questTurnIns) ~= "table" then root.questTurnIns = {} end
     local db = root.questTurnIns
     if db.enabled == nil then db.enabled = true end
+    if db.hideLow == nil then db.hideLow = false end
     db.size = K.Clamp(db.size or 40, 16, 96)
     db.x = K.Clamp(db.x or 0, -100, 100)
     db.y = K.Clamp(db.y or 6, -60, 150)
@@ -28,7 +30,7 @@ local function database()
     if not binding and type(GetLibQuestieDB) == "function" then
         local ok, lib = pcall(GetLibQuestieDB, 7, addonName)
         if ok and lib and lib.Quest and type(lib.Quest.finishedBy) == "function" then
-            binding = lib.Quest.finishedBy
+            binding, libDB = lib.Quest.finishedBy, lib
         end
     end
     return binding
@@ -36,7 +38,7 @@ end
 
 function M:Hint()
     if not database() then return L["未检测到兼容的 QuestieDB，请在插件列表中启用或更新 QuestieDB 后重载。"] end
-    return L["开启友方 NPC 姓名板后，黄问号只标记已完成任务的交付人。选中友方 NPC 可以预览。水平正值向右，垂直正值向上。"]
+    return L["友方 NPC 姓名板上方显示可接任务叹号和可交任务问号。问号优先，低等级过滤只影响叹号。点击右侧三个点调整图标。"]
 end
 
 local function scanLog()
@@ -47,6 +49,7 @@ local function scanLog()
         local info = C_QuestLog.GetInfo(index)
         if info and not info.isHeader and not info.isHidden then
             local id = info.questID
+            if K.Plain(id) and type(id)=="number" and id>0 then known[id]=true end
             if K.Plain(id) and type(id) == "number" and id > 0 and C_QuestLog.IsComplete(id) then
                 local ids = finishers[id]
                 if not ids then
@@ -66,6 +69,69 @@ local function scanLog()
     return result, retry
 end
 
+-- Evaluate only the visible NPCs' quests. The cache expires with the quest log.
+local function matchesMask(mask, index)
+    return not mask or mask<=0 or index and bit.band(mask, bit.lshift(1,index-1))~=0
+end
+local function canAccept(q,id,level)
+    if known[id] or C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(id) then return false end
+    if C_QuestLog.IsQuestFlaggedCompleted(id) and not (C_QuestLog.IsRepeatableQuest and C_QuestLog.IsRepeatableQuest(id)) then return false end
+    if (q.requiredLevel(id) or 0)>level then return false end
+    -- When Questie is running, use its live chain, reputation and profession checks.
+    local loader = _G.QuestieLoader
+    if loader and type(loader.ImportModule)=="function" then
+        local ok, api = pcall(loader.ImportModule,loader,"QuestieDB")
+        if ok and api and type(api.IsDoable)=="function" then
+            local success, eligible = pcall(api.IsDoable,id)
+            if success and type(eligible)=="boolean" then return eligible end
+        end
+    end
+    local _,_,race=UnitRace("player")
+    local _,_,class=UnitClass("player")
+    if not matchesMask(q.requiredRaces(id),race) or not matchesMask(q.requiredClasses(id),class) then return false end
+    local done=C_QuestLog.IsQuestFlaggedCompleted
+    for _,prev in ipairs(q.preQuestGroup(id) or {}) do
+        if prev>0 and not done(prev) then return false end
+    end
+    local options=q.preQuestSingle(id)
+    if options and #options>0 then
+        local met=false
+        for _,prev in ipairs(options) do
+            if prev>0 and done(prev) or prev<0 and known[-prev] then met=true;break end
+        end
+        if not met then return false end
+    end
+    for _,other in ipairs(q.exclusiveTo(id) or {}) do
+        if known[other] or done(other) then return false end
+    end
+    return true
+end
+
+local function findOffer(npc)
+    if not libDB or not libDB.Npc or not C_QuestLog or not C_QuestLog.IsQuestFlaggedCompleted then return end
+    local ids=libDB.Npc.questStarts(npc)
+    if not ids then return end
+    local level=UnitLevel("player")
+    local range=C_QuestLog.GetTrivialRange and C_QuestLog.GetTrivialRange() or GetQuestGreenRange and GetQuestGreenRange() or 5
+    local low
+    for _,id in ipairs(ids) do
+        if canAccept(libDB.Quest,id,level) then
+            local qLevel=libDB.Quest.questLevel(id) or 0
+            if qLevel<=0 or qLevel>=level-range then return "!" end
+            low="low"
+        end
+    end
+    return low
+end
+local function offerFor(id)
+    if offers[id]==nil then
+        local ok, sign=pcall(findOffer,id)
+        offers[id]=ok and sign or false
+    end
+    if offers[id]=="low" and M:Settings().hideLow then return end
+    return offers[id]
+end
+
 local function friendly(unit)
     if UnitIsPlayer(unit) or UnitPlayerControlled(unit) or UnitIsDeadOrGhost(unit)
         or not UnitIsFriend("player", unit) then return end
@@ -79,12 +145,14 @@ end
 -- Never edit the Blizzard unit button or the EUI overlay.
 local function draw(unit, plate)
     local marker = markers[plate]
-    if not previewGUID and not next(ready) then
+    if not previewGUID and not next(ready) and not libDB then
         if marker then marker:Hide() end
         return
     end
     local guid, id = friendly(unit)
-    if not id or (not ready[id] and guid ~= previewGUID) then
+    local sign = id and (ready[id] and "?" or offerFor(id))
+    if guid and guid == previewGUID then sign = "?" end
+    if not sign then
         if marker then marker:Hide() end
         return
     end
@@ -93,7 +161,6 @@ local function draw(unit, plate)
         marker:EnableMouse(false)
         marker:SetFrameLevel(plate:GetFrameLevel() + 15)
         local glyph = marker:CreateFontString(nil, "OVERLAY")
-        glyph:SetTextColor(1, .83, .08)
         glyph:SetShadowColor(0, 0, 0, 1);glyph:SetShadowOffset(1, -2)
         glyph:SetPoint("CENTER")
         marker.glyph = glyph
@@ -103,7 +170,12 @@ local function draw(unit, plate)
     marker.unit = unit
     marker:SetSize(db.size, db.size)
     marker.glyph:SetFont(STANDARD_TEXT_FONT, db.size, "THICKOUTLINE")
-    marker.glyph:SetText("?")
+    marker.glyph:SetText(sign=="low" and "!" or sign)
+    if sign=="low" then
+        marker.glyph:SetTextColor(.72, .72, .72)
+    else
+        marker.glyph:SetTextColor(1, .83, .08)
+    end
     marker:ClearAllPoints()
     marker:SetPoint("BOTTOM", plate, "TOP", db.x, db.y)
     marker:Show()
@@ -133,6 +205,7 @@ end
 local function rescan(retry)
     pending = nil
     if not active then return end
+    offers, known = {}, {}
     local ok, result, missing = pcall(scanLog)
     ready = ok and result or {}
     redraw()
@@ -151,6 +224,7 @@ function M:Apply()
     if active == db.enabled then redraw();return end
     active = db.enabled
     if not active then
+        offers, known = {}, {}
         K:CancelAfter(refreshKey);K:CancelAfter(previewKey)
         previewGUID, pending, ready = nil, nil, {}
         for unit in pairs(plates) do remove(unit) end
@@ -165,7 +239,7 @@ function M:Apply()
 end
 
 function M:Preview()
-    if not self:Settings().enabled then K:Print(L["请先开启可交任务问号。"]);return end
+    if not self:Settings().enabled then K:Print(L["请先开启任务图标放大。"]);return end
     local ok, guid = pcall(friendly, "target")
     local targetPlate = ok and guid and C_NamePlate.GetNamePlateForUnit("target")
     if not K.Plain(targetPlate) or not targetPlate or targetPlate:IsForbidden() then
@@ -177,6 +251,9 @@ function M:Preview()
     K:After(previewKey, 10, function() previewGUID=nil;redraw() end)
 end
 
+for _,event in ipairs({"PLAYER_LEVEL_UP","SKILL_LINES_CHANGED","UPDATE_FACTION","QUEST_ACCEPTED"}) do
+    K:On(event,M,queue)
+end
 K:On("PLAYER_LOGIN", M, function() M:Apply() end)
 K:On("NAME_PLATE_UNIT_ADDED", M, function(_, unit) update(unit) end)
 K:On("NAME_PLATE_UNIT_REMOVED", M, function(_, unit)
@@ -190,5 +267,5 @@ for _, event in ipairs({"UNIT_FACTION", "UNIT_NAME_UPDATE", "UNIT_FLAGS"}) do
     K:On(event, M, function(_, unit) if K.Plain(unit) and unit and plates[unit] then update(unit) end end)
 end
 K:On("ADDON_LOADED", M, function(_, name)
-    if name == "QuestieDB" then finishers={};queue() end
+    if name=="QuestieDB" or name=="Questie" then finishers={};queue() end
 end)

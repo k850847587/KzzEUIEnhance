@@ -443,13 +443,13 @@ L["「选择属性」打开 EUI 原生面板。开启属性方案后，勾选项
 
 A.title=L[A.title]
 A.page=L[A.page]
-L["可交任务问号"] = "Quest turn-in markers"
-L["问号大小"] = "Marker size"
-L["问号水平偏移"] = "Marker X offset"
-L["问号垂直偏移"] = "Marker Y offset"
-L["预览问号（10 秒）"] = "Preview marker (10s)"
-L["重置问号位置和大小"] = "Reset marker size and position"
-L["未检测到兼容的 QuestieDB，请在插件列表中启用或更新 QuestieDB 后重载。"] = "Enable or update QuestieDB and reload the UI to identify quest turn-in NPCs."
-L["开启友方 NPC 姓名板后，黄问号只标记已完成任务的交付人。选中友方 NPC 可以预览。水平正值向右，垂直正值向上。"] = "Enable friendly NPC nameplates. A yellow question mark identifies NPCs who accept completed quests. Target a friendly NPC to preview. Positive X moves right and positive Y moves up."
-L["请先开启可交任务问号。"] = "Enable quest turn-in markers first."
+L["未检测到兼容的 QuestieDB，请在插件列表中启用或更新 QuestieDB 后重载。"] = "Enable or update QuestieDB and reload the UI to identify quest givers and turn-ins."
 L["请选中附近已显示姓名板的友方 NPC。"] = "Target a nearby friendly NPC with a visible nameplate."
+L["任务图标放大"] = "Larger quest markers"
+L["屏蔽低等级可接任务"] = "Hide low-level quest offers"
+L["水平偏移"] = "Horizontal offset"
+L["垂直偏移"] = "Vertical offset"
+L["预览任务图标（10 秒）"] = "Preview quest marker (10s)"
+L["重置图标大小和位置"] = "Reset marker size and position"
+L["请先开启任务图标放大。"] = "Enable larger quest markers first."
+L["友方 NPC 姓名板上方显示可接任务叹号和可交任务问号。问号优先，低等级过滤只影响叹号。点击右侧三个点调整图标。"] = "Friendly NPCs show ! for available quests and ? for turn-ins. Turn-ins take priority. The low-level filter only hides offers. Use the three dots to adjust markers."

@@ -516,6 +516,28 @@ function U:BuildEquipmentSets(parent, y)
     return note(parent, y, L["数字按装备管理中的套装顺序排列，悬停查看名称，点击换装。「脱」将穿戴的装备放入背包。可在 EUI 解锁模式移动按钮组。"])
 end
 
+local function questIconMenu(region)
+    if not region then return end
+    local marks=A.QuestTurnIns
+    local db=marks:Settings()
+    local function adjust(label,key,min,max)
+        return {type="slider",label=label,min=min,max=max,step=1,
+            get=function() return db[key] end,
+            set=function(v) db[key]=v;marks:Apply() end}
+    end
+    E.BuildInlineCog(region,{title=L["任务图标放大"],rows={
+        {type="toggle",label=L["屏蔽低等级可接任务"],get=function() return db.hideLow end,
+            set=function(v) db.hideLow=v;marks:Apply() end},
+        adjust(L["图标大小"],"size",16,96),
+        adjust(L["水平偏移"],"x",-100,100),
+        adjust(L["垂直偏移"],"y",-60,150),
+        {type="button",label=L["预览任务图标（10 秒）"],action=function() marks:Preview() end},
+        {type="button",label=L["重置图标大小和位置"],action=function()
+            db.size,db.x,db.y=40,0,6
+            marks:Apply();E:RefreshPage()
+        end},
+    }})
+end
 function U:BuildNameplates(parent, y)
     local function visibility(key, text, tooltip)
         return {type = "toggle", text = text, tooltip = tooltip,
@@ -537,7 +559,10 @@ function U:BuildNameplates(parent, y)
     end
     friendlyMenu(line and line._leftRegion, "friendly", L["友方姓名板显示场景"])
     friendlyMenu(line and line._rightRegion, "friendlyNames", L["友方玩家名字显示场景"])
-    y = row(parent, y, visibility("npc", L["友方 NPC 姓名板"]))
+    local marks=A.QuestTurnIns
+    y, line = row(parent, y, visibility("npc", L["友方 NPC 姓名板"]),
+        toggle(L["任务图标放大"], marks:Settings(), "enabled", function() marks:Apply() end))
+    questIconMenu(line and line._rightRegion)
     local limit = A.NameplateDistanceLimit()
     y = row(parent, y,
         visibility("offscreen", L["显示屏幕外的姓名板"], L["显示与你或队伍成员交战的屏幕外单位的姓名板。"]),
@@ -547,23 +572,7 @@ function U:BuildNameplates(parent, y)
             disabled = function() return not A.NameplateDistance() end,
             disabledTooltip = L["客户端未提供该 CVar"],
             tooltip = L["调整客户端的姓名板显示距离，数值为当前生效的码数。"]})
-    local marks = A.QuestTurnIns
-    local db = marks:Settings()
-    local function update() marks:Apply() end
-    y = row(parent, y,
-        toggle(L["可交任务问号"], db, "enabled", update),
-        slider(L["问号大小"], db, "size", 16, 96, update))
-    y = row(parent, y,
-        slider(L["问号水平偏移"], db, "x", -100, 100, update),
-        slider(L["问号垂直偏移"], db, "y", -60, 150, update))
-    y = row(parent, y,
-        {type="button", text=L["预览问号（10 秒）"], width=174, onClick=function() marks:Preview() end},
-        {type="button", text=L["重置问号位置和大小"], width=182, onClick=function()
-            db.x, db.y, db.size = 0, 6, 40
-            update()
-            E:RefreshPage()
-        end})
-    return note(parent, y, marks:Hint())
+    return note(parent, y, A.QuestTurnIns:Hint())
 end
 
 function U:BuildCooldowns(parent, y)

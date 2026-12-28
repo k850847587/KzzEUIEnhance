@@ -2,19 +2,19 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.37
+    zhCN = [=[KZZ Ellesmere 增强 1.0.38
 2026-12-28
 
-• 新增可交任务问号。任务完成后，在对应友方 NPC 姓名板上方显示黄色大问号，交付后自动消失。
-• 在「易用性 → 姓名板」调整问号大小、水平和垂直偏移。选中友方 NPC 可预览 10 秒，也可一键恢复默认位置和大小。
-• 默认开启。请启用友方 NPC 姓名板和 QuestieDB，区域切换及姓名板重新出现时自动更新。
+• 「可交任务问号」改为「任务图标放大」。可接任务显示叹号，可交任务优先显示问号。
+• 在「易用性 → 姓名板」点击开关旁的竖三点，可调整大小和位置、预览或重置图标。
+• 新增「屏蔽低等级可接任务」，默认关闭。开启后隐藏低等级叹号，保留交任务问号。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.37
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.38
 December 28, 2026
 
-• A large yellow question mark appears above friendly NPCs who accept your completed quests. It disappears when you turn them in.
-• Under Convenience > Nameplates, adjust marker size and X/Y offsets. Target a friendly NPC for a 10-second preview or reset the size and position to defaults.
-• Enabled by default. Enable friendly NPC nameplates and QuestieDB for automatic markers. Markers refresh when changing zones and when nameplates reappear.
+• Quest turn-in markers is now Larger quest markers. Available quests show an exclamation mark. Turn-ins take priority and show a question mark.
+• Open the three-dot menu under Convenience > Nameplates to adjust size and offsets, preview or reset the markers.
+• Added an option to hide low-level quest offers. It defaults to off and keeps all turn-in markers visible.
 ]=],
 }
 
