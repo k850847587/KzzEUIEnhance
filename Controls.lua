@@ -539,7 +539,7 @@ function U:BuildNameplates(parent, y)
     friendlyMenu(line and line._rightRegion, "friendlyNames", L["友方玩家名字显示场景"])
     y = row(parent, y, visibility("npc", L["友方 NPC 姓名板"]))
     local limit = A.NameplateDistanceLimit()
-    return row(parent, y,
+    y = row(parent, y,
         visibility("offscreen", L["显示屏幕外的姓名板"], L["显示与你或队伍成员交战的屏幕外单位的姓名板。"]),
         {type = "slider", text = L["姓名板显示距离（码）"], min = 1, max = limit, step = 1,
             getValue = function() return A.NameplateDistance() or limit end,
@@ -547,6 +547,23 @@ function U:BuildNameplates(parent, y)
             disabled = function() return not A.NameplateDistance() end,
             disabledTooltip = L["客户端未提供该 CVar"],
             tooltip = L["调整客户端的姓名板显示距离，数值为当前生效的码数。"]})
+    local marks = A.QuestTurnIns
+    local db = marks:Settings()
+    local function update() marks:Apply() end
+    y = row(parent, y,
+        toggle(L["可交任务问号"], db, "enabled", update),
+        slider(L["问号大小"], db, "size", 16, 96, update))
+    y = row(parent, y,
+        slider(L["问号水平偏移"], db, "x", -100, 100, update),
+        slider(L["问号垂直偏移"], db, "y", -60, 150, update))
+    y = row(parent, y,
+        {type="button", text=L["预览问号（10 秒）"], width=174, onClick=function() marks:Preview() end},
+        {type="button", text=L["重置问号位置和大小"], width=182, onClick=function()
+            db.x, db.y, db.size = 0, 6, 40
+            update()
+            E:RefreshPage()
+        end})
+    return note(parent, y, marks:Hint())
 end
 
 function U:BuildCooldowns(parent, y)

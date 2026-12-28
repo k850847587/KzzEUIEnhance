@@ -2,21 +2,19 @@ local addon, A = ...
 
 -- package.py receives these same two texts when releasing this version.
 local changelog = {
-    zhCN = [=[KZZ Ellesmere 增强 1.0.36
+    zhCN = [=[KZZ Ellesmere 增强 1.0.37
 2026-12-28
 
-• 新增「界面工具」，宏拓展、光环优化、数据条和次要属性显示增强集中在同一菜单，点击上方页签切换。
-• 「属性面板」更名为「装备列表」，保留装备管理和未知附魔页签。
-• 移除单位框体增强和德鲁伊法力条。
-• 移除掷骰详情、结果浮窗、聊天快捷条骰子按钮和对应的布局编辑项。
+• 新增可交任务问号。任务完成后，在对应友方 NPC 姓名板上方显示黄色大问号，交付后自动消失。
+• 在「易用性 → 姓名板」调整问号大小、水平和垂直偏移。选中友方 NPC 可预览 10 秒，也可一键恢复默认位置和大小。
+• 默认开启。请启用友方 NPC 姓名板和 QuestieDB，区域切换及姓名板重新出现时自动更新。
 ]=],
-    enUS = [=[KZZ Ellesmere Enhancements 1.0.36
+    enUS = [=[KZZ Ellesmere Enhancements 1.0.37
 December 28, 2026
 
-• Interface Tools now groups Macro Expansion, Auras, Data Bars and Secondary Stat Enhancements into four tabs.
-• Renamed Character Panel to Equipment List. Equipment Manager and Unknown Enchants remain in the same section.
-• Removed Unit Frame Enhancements and the druid mana bar.
-• Removed Roll Details, its results window, the dice button on the chat shortcut bar and its layout editor entry.
+• A large yellow question mark appears above friendly NPCs who accept your completed quests. It disappears when you turn them in.
+• Under Convenience > Nameplates, adjust marker size and X/Y offsets. Target a friendly NPC for a 10-second preview or reset the size and position to defaults.
+• Enabled by default. Enable friendly NPC nameplates and QuestieDB for automatic markers. Markers refresh when changing zones and when nameplates reappear.
 ]=],
 }
 
