@@ -4,9 +4,9 @@
 ## Title-zhCN: KZZ Ellesmere 增强
 ## Notes-zhCN: 无限服专用，支持装备对比、快捷换装、EUI 原生属性方案、聊天增强和专业提醒。
 ## Author: KZZ
-## Version: 1.0.35
+## Version: 1.0.36
 ## Dependencies: EllesmereUI
-## OptionalDeps: EllesmereUIDataBars, EllesmereUIUnitFrames, EllesmereUIQoL, KzzToolbox
+## OptionalDeps: EllesmereUIDataBars, EllesmereUIQoL, KzzToolbox
 ## SavedVariables: KzzEUIEnhanceDB
 ## Category: KZZ
 ## IconTexture: Interface\AddOns\KzzEUIEnhance\Media\KzzEUIIcon.tga
@@ -21,14 +21,11 @@ Chat.lua
 CVars.lua
 Nameplates.lua
 EquipmentSets.lua
-LootRollResults.lua
-LootRoll.lua
 Shortcuts.lua
 ButtonGlow.lua
 TalentIdentity.lua
 CharacterStats.lua
 SecondaryStats.lua
-PlayerMana.lua
 ExperienceBuffs.lua
 GatheringTracking.lua
 EquipmentData.lua

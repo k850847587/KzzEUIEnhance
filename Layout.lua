@@ -275,12 +275,10 @@ if A.shared then
 end
 hooksecurefunc(K.ProfessionCooldowns,"Refresh",A.DrawProfession)
 
-local results = K.LootRollResults
 for _, event in ipairs({"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"}) do
-    K:On(event, results, function()
+    K:On(event, A, function()
         if editing then
             A.DrawProfession()
-            results:Apply()
         end
     end)
 end
@@ -298,7 +296,7 @@ local function savedElement(owner, dbKey, key, label, order, opts)
                 end
                 return w, h
             end
-            return opts.fallbackWidth and opts.fallbackWidth() or 0, 0
+            return 0, 0
         end,
         getInsets = opts.insets,
         isHidden = opts.isHidden,
@@ -306,14 +304,9 @@ local function savedElement(owner, dbKey, key, label, order, opts)
             local pos = K.db and K.db[dbKey]
             if pos then return { point = pos.point, relPoint = pos.relative, x = pos.x, y = pos.y } end
         end,
-        savePos = function(_, point, relative, x, y, sourcePoint)
+        savePos = function(_, point, relative, x, y)
             if not point then return end
             local pos = K.db[dbKey]
-            -- Keep the roll window's top left fixed when real results use fewer rows.
-            if opts.keepTopLeft and sourcePoint and E._unlockActive and point == "CENTER" and relative == "CENTER" and owner.frame then
-                local w, h = owner.frame:GetSize()
-                point, x, y = "TOPLEFT", x - w / 2, y + h / 2
-            end
             pos.point, pos.relative, pos.x, pos.y = point, relative or point, x, y
             if not E._unlockActive then owner:Position() end
         end,
@@ -322,10 +315,6 @@ local function savedElement(owner, dbKey, key, label, order, opts)
     })
 end
 
-local rollDef = savedElement(results, "lootRollResults", "KzzEUI_RollResults", L["掷骰结果"], 712, {
-    keepTopLeft = true,
-    fallbackWidth = function() return K.Clamp(K.db.lootRoll.width, 250, 500) end,
-})
 local shortcuts = K.Shortcuts
 local shortcutsDef = savedElement(shortcuts, "shortcuts", "KzzEUI_Shortcuts", L["快捷按钮"], 713, {
     isHidden = function() return not (shortcuts.frame and shortcuts.frame:IsShown() and (shortcuts.visibleWidth or 0) > 0) end,
@@ -357,13 +346,11 @@ K:On("PLAYER_LOGIN",A,function()
     syncChat()
     placeChat();placeProfession();A.DrawProfession()
     sets:Apply()
-    E:RegisterUnlockElements({chatDef,profDef,rollDef,shortcutsDef,setsDef},addon)
+    E:RegisterUnlockElements({chatDef,profDef,shortcutsDef,setsDef},addon)
     E:RegisterUnlockModeListener(addon,function(active)
         editing=active
         if active then watchMovers() else placeChat();placeProfession() end
         A.DrawProfession()
-        results.unlockEditing = active
-        results:Apply()
         shortcuts.unlockEditing = active
         shortcuts:Apply()
         sets.unlockEditing = active

@@ -5,7 +5,7 @@ K.engine=_G.KzzToolbox or {}
 K.shared=_G.KzzToolbox~=nil
 if K.shared then return end
 K=K.engine
-K.name, K.version = addonName, "1.0.35"
+K.name, K.version = addonName, "1.0.36"
 K.icon = "Interface\\AddOns\\KzzEUIEnhance\\Media\\KzzEUIIcon"
 -- Current KZZ layout is the zero point for the user-facing bar offsets.
 K.chatOrigin = {x=0, y=28}
@@ -48,8 +48,6 @@ K.defaults = {
     legacyPointsReminder = {enabled=true},
     gatheringTracking = {enabled=true},
     professionCooldowns = {arcanite=true,saltShaker=true,diligentStudy=true},
-    lootRoll = {results=true,resultDuration=3,width=370,fontSize=14,backgroundTransparency=0},
-    lootRollResults = {point="CENTER",relative="CENTER",x=0,y=145},
     itemHints = {lootSparkles=false,knownRecipes=false,sparklesMigrated=false},
     cvars = {values = {}, autoEase = false, minimapZoomOut = true,
         game={enabled=true,smartApply=true,notifyOnApply=false,disableAddonProfiler=true,

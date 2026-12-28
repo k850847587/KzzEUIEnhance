@@ -105,7 +105,6 @@ local preset={
         ["managed"]=true,
         ["manual"]=100,
     },
-    ["lootRoll"]={["width"]=275},
     ["quest"]={["autoCollapseZones"]=true},
     ["shortcuts"]={["enabled"]=true,["fontSize"]=19,["spacing"]=6,["x"]=-282.9207763671875,["y"]=0},
     ["stats"]={

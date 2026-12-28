@@ -174,7 +174,7 @@ function U:BuildChatBar(parent, y)
         slider(L["快捷条字号"], db, "barFontSize", 12, 30, refreshBar),
         slider(L["按钮宽度"], db, "buttonSize", 18, 40, refreshBar))
     y = row(parent, y, slider(L["文字间距"], db, "barSpacing", -8, 15, refreshBar))
-    y = note(parent, y, L["频道顺序在「频道选择」里调整。点击骰子查看 Roll 点详情。"])
+    y = note(parent, y, L["频道顺序在「频道选择」里调整。"])
     return note(parent, y, L["通过 EUI 解锁模式移动聊天快捷条。"])
 end
 
@@ -382,19 +382,6 @@ function U:BuildShortcuts(parent, y)
         L["集结号左键优先打开荔枝组队，其次打开集合石。右键打开官方队伍查找器。副本手册左键打开手册，右键开关 Polestar。"])
 end
 
-function U:BuildLootRoll(parent, y)
-    local db, roll, results = K.db.lootRoll, K.LootRoll, K.LootRollResults
-    local function apply() results:Apply() end
-    y = row(parent, y, toggle(L["显示掷骰结果"], db, "results", function() roll:Apply() end,
-        L["查看队友选择、点数和获胜者。悬停时暂停关闭计时。"]))
-    y = row(parent, y,
-        slider(L["结果停留时间（秒）"], db, "resultDuration", 1, 15),
-        slider(L["窗口宽度"], db, "width", 250, 500, apply))
-    return row(parent, y,
-        slider(L["文字大小"], db, "fontSize", 12, 18, apply),
-        slider(L["背景透明度（%）"], db, "backgroundTransparency", 0, 100, apply))
-end
-
 function U:BuildLatency(parent, y)
     local db = K.db.latency
     local function apply()
@@ -586,32 +573,6 @@ end
 function U:BuildIcons(parent, y)
     local db = A.IconSettings()
     return row(parent, y, slider(L["图标大小"], db, "size", 16, 100, A.DrawProfession))
-end
-
-function U:BuildUnitFrames(parent, y)
-    local db = A.PlayerManaSettings()
-    local function preview() A.ApplyPlayerMana(true) end
-    local texture = setting("dropdown", L["法力条材质"], db, "texture", preview)
-    texture.values, texture.order = A.PlayerManaTextures()
-    texture.getValue = function() return texture.values[db.texture] and db.texture or "none" end
-    y = row(parent, y, texture, {type = "colorpicker", text = L["法力条颜色"],
-        getValue = A.PlayerManaColor, setValue = A.SetPlayerManaColor})
-
-    local length = slider(L["法力条长度"], db, "length", 0, A.manaSizeBounds.length, preview)
-    length.tooltip = L["调整横向长度，设为 0 时与玩家框体同宽。"]
-    local width = slider(L["法力条宽度"], db, "thickness", 1, A.manaSizeBounds.thickness, preview)
-    width.tooltip = L["调整法力条厚度。"]
-    y = row(parent, y, length, width)
-
-    local format = setting("dropdown", L["文字格式"], db, "textFormat", preview)
-    format.values = {value = L["数值"], percent = L["百分比"]}
-    format.order = {"value", "percent"}
-    local bounds = A.manaFontBounds
-    y = row(parent, y, format, slider(L["文字大小"], db, "fontSize", bounds.min, bounds.max, preview))
-    y = row(parent, y,
-        slider(L["法力条 X 偏移"], db, "x", -200, 200, preview),
-        slider(L["法力条 Y 偏移"], db, "y", -200, 200, preview))
-    return note(parent, y, L["法力条在猎豹、熊和巨熊形态下显示。调整设置时会短暂预览。"])
 end
 
 function U:BuildSecondaryStats(parent, y)

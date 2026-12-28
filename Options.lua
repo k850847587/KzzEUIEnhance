@@ -139,25 +139,31 @@ local function register()
     local eui = _G.EllesmereUI
     if not eui or not eui.RegisterPlugin then return false end
     if eui.IsPluginRegistered and eui.IsPluginRegistered(addonName) then return true end
+    -- Keep the existing module key so /kzzeui and saved links still open the macro tab.
+    local pages, builders = {A.page}, {[A.page] = buildPage}
+    local function addTool(label, build)
+        pages[#pages + 1] = label
+        builders[label] = build
+    end
+    if eui.IS_FOREVER then
+        addTool(L["光环优化"], buildAuraPage)
+        addTool(L["数据条"], buildDataBarPage)
+        if A.controls and A.controls.BuildSecondaryStats then
+            addTool(L["次要属性显示增强"], function(_, parent, y)
+                if not A.engine.db then return 0 end
+                return math.abs(A.controls:BuildSecondaryStats(parent, y)) + 12
+            end)
+        end
+    end
     local modules = {
         {
-            key = "Macros", title = A.page, pages = {A.page},
-            description = L["调整宏编辑窗口大小、图标样式和页签字体。"],
-            buildPage = buildPage, searchPrebuild = false,
+            key = "Macros", title = L["界面工具"], pages = pages,
+            searchPrebuild = false,
+            buildPage = function(page, parent, y)
+                return (builders[page] or buildPage)(page, parent, y)
+            end,
         },
     }
-    if eui.IS_FOREVER then
-        modules[#modules + 1] = {
-            key = "Auras", title = L["光环优化"], pages = {L["光环优化"]},
-            description = L["控制增益提示框里的施放者显示。"],
-            buildPage = buildAuraPage, searchPrebuild = false,
-        }
-        modules[#modules + 1] = {
-            key = "DataBars", title = L["数据条"], pages = {L["数据条"]},
-            description = L["为 EllesmereUI 数据条添加人物属性快捷入口。"],
-            buildPage = buildDataBarPage, searchPrebuild = false,
-        }
-    end
     if A.AddPages then A.AddPages(modules) end
     modules[#modules + 1] = {
         key = "Changelog", title = L["更新日志"], pages = {L["更新日志"]},

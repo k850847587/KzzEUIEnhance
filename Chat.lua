@@ -323,14 +323,9 @@ function C:QuickClick(entry)
 end
 local function barAction(parent,label,title,click,rightClick)
     local button=CreateFrame("Button",nil,parent)
-    if label then
-        button.text=button:CreateFontString(nil,"OVERLAY","GameFontNormal")
-        button.text:SetPoint("CENTER");button.text:SetText(label)
-        button.text:SetTextColor(87/255,195/255,237/255)
-    else
-        button.icon=button:CreateTexture(nil,"ARTWORK")
-        button.icon:SetPoint("CENTER");button.icon:SetAtlas("lootroll-toast-icon-need-up")
-    end
+    button.text=button:CreateFontString(nil,"OVERLAY","GameFontNormal")
+    button.text:SetPoint("CENTER");button.text:SetText(label)
+    button.text:SetTextColor(87/255,195/255,237/255)
     if rightClick then button:RegisterForClicks("LeftButtonUp","RightButtonUp")
     else button:RegisterForClicks("LeftButtonUp") end
     button:SetScript("OnClick",click)
@@ -344,9 +339,6 @@ local function barAction(parent,label,title,click,rightClick)
     end)
     button:SetScript("OnLeave",function() GameTooltip:Hide() end)
     return button
-end
-local function rollDice()
-    A.OpenRolls()
 end
 local function openToolbox(_, mouse)
     if mouse == "RightButton" then
@@ -417,15 +409,6 @@ function C:RefreshBar()
         button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
         button:Show();nextX=nextX+buttonWidth+spacing
     end
-    if not self.rollButton then
-        self.rollButton=barAction(self.bar,nil,L["Roll 点详情"],rollDice)
-    end
-    local iconSize=math.min(width,size+2)
-    self.rollButton.icon:SetSize(iconSize,iconSize)
-    local diceGap=3
-    if shown>0 then nextX=nextX+diceGap end
-    append(self.rollButton,width)
-    nextX=nextX+diceGap
     if K.Shout and K.Shout.CreateButton then
         local b=K.Shout:CreateButton(self.bar)
         K.Shout:ApplyButtonFont(reference,path,size)
