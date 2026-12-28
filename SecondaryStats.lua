@@ -136,6 +136,23 @@ local function applyHidden(hidden, catalog)
     E._applySecondaryStats()
 end
 
+-- EUI places the text at TOPLEFT but anchors an upward-growing frame by
+-- its bottom. The first measurement can still describe the previous rows.
+local layoutPending
+local function settleStats()
+    if not S.hidden or not S:CanSetGrowth() then layoutPending = nil; return end
+    if not K:CanConfigure() then layoutPending = true; return end
+    layoutPending = nil
+    E._applySecondaryStats()
+    if E._secondaryStatsPin then E._secondaryStatsPin() end
+end
+
+local function queueLayout()
+    -- Coalesce rapid spec changes and catch EUI's trailing stat update (0.5s).
+    K:After("stats-layout", 0, settleStats)
+    K:After("stats-settle", .65, settleStats)
+end
+
 local function snapshot(hidden, catalog)
     local result = {}
     for _, key in ipairs(catalog.order) do result[key] = not not hidden[key] end
@@ -203,6 +220,7 @@ function S:Refresh()
     if not original then settings.originals[profileName] = snapshot(currentHidden(), catalog) end
     self.active, self.bucket, self.profileName, self.hidden = id, bucket, profileName, hidden
     applyHidden(hidden, catalog)
+    queueLayout()
 end
 
 -- Both the native picker and native reset actions write through this setter.
@@ -213,6 +231,7 @@ local function nativeChanged(key)
     if not catalog then return end
     local hidden = currentHidden()
     for _, stat in ipairs(catalog.order) do S.hidden[stat] = not not hidden[stat] end
+    queueLayout()
 end
 
 local function selectionChanged()
@@ -264,8 +283,13 @@ end
 local listener = CreateFrame("Frame")
 listener:RegisterEvent("ADDON_LOADED")
 listener:RegisterEvent("PLAYER_LOGIN")
+listener:RegisterEvent("PLAYER_REGEN_ENABLED")
 listener:RegisterEvent("PLAYER_ENTERING_WORLD")
 listener:SetScript("OnEvent", function(_, event, loaded)
+    if event == "PLAYER_REGEN_ENABLED" then
+        if layoutPending then queueLayout() end
+        return
+    end
     if event ~= "ADDON_LOADED" or IsLoggedIn() and (loaded == addon or loaded == "EllesmereUIQoL") then
         S:Apply()
     end
