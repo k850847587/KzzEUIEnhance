@@ -446,6 +446,23 @@ function U:BuildClasses(parent, y)
     return y
 end
 
+function U:BuildRaidEnhancement(parent, y)
+    local raid = A.HealingRaid
+    local db = raid:Settings()
+    y = row(parent, y,
+        toggle(L["治疗职责独立团队框体位置"], db, "healingRaidEnabled", function()
+            raid:Update()
+            E:RefreshPage(true)
+        end),
+        {type="button", text=L["编辑治疗位置"], width=144,
+            disabled=function() return not db.healingRaidEnabled or not E.OpenUnlockMode or InCombatLockdown() end,
+            onClick=function()
+                if db.healingRaidEnabled and not InCombatLockdown() then E:OpenUnlockMode() end
+            end})
+    if db.healingRaidEnabled then y = note(parent, y, raid:Status()) end
+    return note(parent, y, L["在 EUI 解锁模式中拖动「治疗团队框体」并保存。任意职责都能编辑，退出编辑后按队伍分配的职责定位。"])
+end
+
 function U:BuildEaseOptions(parent, y)
     local function cvar(key, text)
         return {
@@ -456,11 +473,6 @@ function U:BuildEaseOptions(parent, y)
     end
     y = row(parent, y, cvar("lootUnderMouse", L["拾取窗口跟随鼠标"]),
         cvar("instantQuestText", L["任务文本立即显示"]))
-    if A.HealingRaid then
-        y = row(parent, y, toggle(L["治疗天赋独立团队框体位置"],
-            A.HealingRaid:Settings(), "healingRaidEnabled", function() A.HealingRaid:Update() end,
-            L["在 EUI 解锁模式拖动「治疗团队框体」并保存，任意天赋都可编辑。切回输出或坦克后恢复「团队框体」的位置。战斗中切换会在脱战后生效。"]))
-    end
     local game = K.GameSettings
     local db = game:Profile()
     y = row(parent, y,

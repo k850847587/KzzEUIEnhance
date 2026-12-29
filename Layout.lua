@@ -368,6 +368,10 @@ end
 local function healingDefault()
     return {point="CENTER",x=0,y=-150}
 end
+local function healingRole()
+    local role=UnitGroupRolesAssigned("player")
+    return K.Plain(role) and role=="HEALER"
+end
 local function hiddenRaidMover()
     return not settings().healingRaidEnabled or not raidElement()
 end
@@ -404,24 +408,39 @@ function raid:Apply()
     if InCombatLockdown() then return end
     local def=raidElement()
     if not def or not def.getFrame or not def.applyPosition then return end
-    local frame=def.getFrame()
+    local frame=def.getFrame(raidKey)
     if not frame then return end
     local db=settings()
     if not db.healingRaidEnabled and not self.placed then return end
+    -- Let EUI suspend its screen-edge anchor while this role owns the frame.
+    -- The native anchor and the normal saved position stay in EUI's profile.
+    if self.element~=def then
+        local held=def.isPositionHeld
+        def.isPositionHeld=function(key)
+            return raid.placed or (held and held(key)) or false
+        end
+        self.element=def
+    end
     if self.frame~=frame then
         self.frame=frame
         hooksecurefunc(frame,"SetPoint",raidMoved)
+        frame:HookScript("OnShow",function()
+            if settings().healingRaidEnabled then queueRaid() end
+        end)
     end
     if E._unlockActive then
         if self.placed then restoreRaid(def) end
         syncSize()
         return
     end
-    local pos=db[raid.key]
-    if db.healingRaidEnabled and pos and K.CharacterStats:GetProfile().autoMode=="heal" then
+    if db.healingRaidEnabled and healingRole() then
+        local pos=db[raid.key] or healingDefault()
         local point,relative,relPoint,x,y=frame:GetPoint(1)
         local target=pos.relPoint or pos.point
-        if point==pos.point and relative==UIParent and relPoint==target and x==pos.x and y==pos.y then return end
+        if point==pos.point and relative==UIParent and relPoint==target and x==pos.x and y==pos.y then
+            self.placed=true
+            return
+        end
         self.placed=false
         frame:ClearAllPoints()
         frame:SetPoint(pos.point,UIParent,target,pos.x,pos.y)
@@ -432,15 +451,19 @@ function raid:Apply()
 end
 function raid:Update()
     if settings().healingRaidEnabled then
-        if not self.watching then K.CharacterStats:Subscribe(self,queueRaid);self.watching=true end
         placeGhost()
         syncSize()
-    elseif self.watching then
-        K.CharacterStats:Unsubscribe(self);self.watching=nil
     end
     self:Apply()
 end
 function raid:Settings() return settings() end
+
+function raid:Status()
+    if not raidElement() then return L["请先启用 EUI 团队框体。"] end
+    if InCombatLockdown() then return L["战斗中，脱战后自动刷新框体位置。"] end
+    if healingRole() then return L["当前职责为治疗，使用治疗团队框体位置。"] end
+    return L["当前职责为坦克、输出或未分配，使用 EUI 原位置。"]
+end
 K:On("PLAYER_LOGIN",raid,function()
     E:RegisterUnlockElements({healingDef},addon)
     E:RegisterUnlockModeListener(addon.."HealingRaid",function(active)
@@ -460,5 +483,11 @@ K:On("PLAYER_LOGIN",raid,function()
     end)
     raid:Update()
 end)
-K:On("PLAYER_REGEN_ENABLED",raid,queueRaid)
-K:On("PLAYER_ENTERING_WORLD",raid,queueRaid)
+-- Role assignment can change without a talent update. Check again after EUI
+-- finishes its roster layout and after combat releases the protected headers.
+for _,event in ipairs({"PLAYER_REGEN_ENABLED","PLAYER_ENTERING_WORLD","PLAYER_ROLES_ASSIGNED",
+    "ROLE_CHANGED_INFORM","GROUP_ROSTER_UPDATE"}) do
+    K:On(event,raid,function()
+        if settings().healingRaidEnabled or raid.placed then queueRaid() end
+    end)
+end

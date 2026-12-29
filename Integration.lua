@@ -20,6 +20,7 @@ local groups={
     {"Chat",L["聊天增强"],{L["聊天输入"],"ChatInput"},{L["聊天快捷条"],"ChatBar"},{L["频道选择"],"Channels"},{L["自动喊话"],"ChatShout"}},
     {"Character",L["装备列表"],{L["装备列表"],"CharacterPanel"},{L["装备管理"],"EquipmentSets"},{L["未知附魔"],"UnknownEnchants"}},
     {"Ease",L["易用性"],{L["游戏设置"],"EaseOptions"},{L["姓名板"],"Nameplates"}},
+    {"RaidEnhancement",L["团队框体增强"],{L["团队框体增强"],"RaidEnhancement"}},
     {"Shortcuts",L["快捷按钮"],{L["快捷按钮"],"Shortcuts"}},
     {"Latency",L["延迟容限"],{L["施法延迟容限"],"Latency"},{L["各职业设置"],"Classes"}},
     {"Reminders",L["专业提醒"],{L["其他提醒"],"Cooldowns"},{L["图标设置"],"Icons"}},
