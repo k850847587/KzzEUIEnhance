@@ -2,6 +2,7 @@ local _,A=...
 local L=setmetatable({},{__index=function(_,key) return key end})
 A.L=L
 if GetLocale()~="enUS" then return end
+L["KZZ EUI增强："]="KZZ EUI Enhancements: "
 L["自动（天赋）"]="Auto (talents)"
 L["近战"]="Melee"
 L["远程"]="Ranged"

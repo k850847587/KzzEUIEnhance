@@ -3,6 +3,10 @@ local K,L,E=A.engine,A.L,EllesmereUI
 if not K or A.layoutLoaded then return end
 A.layoutLoaded=true
 
+-- Match the mint K on the addon icon at unlock-overlay brightness.
+local moverTint={r=131/255*.21,g=248/255*.21,b=194/255*.21}
+local moverPrefix=L["KZZ EUI增强："]
+
 -- Keep independent screen anchors even when Toolbox rebuilds its chat bar.
 local function settings()
     KzzEUIEnhanceDB=KzzEUIEnhanceDB or {}
@@ -24,7 +28,7 @@ local function anchor(key,label,default,hidden,order,insets)
         frame:SetPoint(pos.point,UIParent,pos.relPoint or pos.point,pos.x,pos.y)
     end
     local def=E.MakeUnlockElement({
-        key="KzzEUI_"..key,label=label,group=A.title,order=order,noResize=true,
+        key="KzzEUI_"..key,label=moverPrefix..label,moverBg=moverTint,group=A.title,order=order,noResize=true,
         noAnchorTo=true,noAnchorTarget=true,
         getFrame=function() return frame end,
         getSize=function()
@@ -83,6 +87,13 @@ local function watchMovers()
     if watchingMovers or not E._unlockAttachMover then return end
     watchingMovers = true
     hooksecurefunc(E, "_unlockAttachMover", function(mover, _, key)
+        if type(key)=="string" and key:find("^KzzEUI_") then
+            if mover._bg then mover._bg:SetAlpha(.72) end
+            if mover._label then
+                mover._label:SetWordWrap(true)
+                mover._label:SetNonSpaceWrap(true)
+            end
+        end
         local def = watchedElements[key]
         if not def or mover == movers[key] then return end
         movers[key] = mover
@@ -284,7 +295,7 @@ for _, event in ipairs({"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"}) do
 end
 local function savedElement(owner, dbKey, key, label, order, opts)
     return E.MakeUnlockElement({
-        key = key, label = label, group = A.title, order = order,
+        key = key, label = moverPrefix .. label, moverBg = moverTint, group = A.title, order = order,
         noResize = true, noAnchorTo = true, noAnchorTarget = true, noInitHook = true,
         getFrame = function() return owner.frame end,
         getSize = function()
