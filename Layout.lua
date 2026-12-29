@@ -357,3 +357,108 @@ K:On("PLAYER_LOGIN",A,function()
         sets:Apply()
     end)
 end)
+
+-- Use a separate EUI mover so editing the healing position never writes RF_RaidFrames.
+local raidKey="RF_RaidFrames"
+local raid={key="HealingRaid"}
+A.HealingRaid=raid
+local function raidElement()
+    return E._unlockRegisteredElements and E._unlockRegisteredElements[raidKey]
+end
+local function healingDefault()
+    return {point="CENTER",x=0,y=-150}
+end
+local function hiddenRaidMover()
+    return not settings().healingRaidEnabled or not raidElement()
+end
+local ghost,healingDef,placeGhost=anchor(raid.key,L["治疗团队框体"],healingDefault,hiddenRaidMover,715)
+ghost:EnableMouse(false)
+
+local function syncSize()
+    local frame=raid.frame
+    if not frame or InCombatLockdown() then return end
+    local scale=frame:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    ghost:SetSize(math.max(10,frame:GetWidth()*scale),math.max(10,frame:GetHeight()*scale))
+end
+local function queueRaid()
+    if raid.pending then return end
+    raid.pending=true
+    C_Timer.After(0,function()
+        raid.pending=nil
+        raid:Apply()
+    end)
+end
+local function raidMoved(frame)
+    -- EUI reapplies its size-tier position on roster and layout changes.
+    if raid.placed and frame==raid.frame and not E._unlockActive then queueRaid() end
+end
+local function restoreRaid(def)
+    raid.placed=false
+    if E.UnlockAnchorPlaces and E.UnlockAnchorPlaces(raidKey) and E.ReapplyUnlockAnchor then
+        E.ReapplyUnlockAnchor(raidKey)
+    else
+        def.applyPosition(raidKey)
+    end
+end
+function raid:Apply()
+    if InCombatLockdown() then return end
+    local def=raidElement()
+    if not def or not def.getFrame or not def.applyPosition then return end
+    local frame=def.getFrame()
+    if not frame then return end
+    local db=settings()
+    if not db.healingRaidEnabled and not self.placed then return end
+    if self.frame~=frame then
+        self.frame=frame
+        hooksecurefunc(frame,"SetPoint",raidMoved)
+    end
+    if E._unlockActive then
+        if self.placed then restoreRaid(def) end
+        syncSize()
+        return
+    end
+    local pos=db[raid.key]
+    if db.healingRaidEnabled and pos and K.CharacterStats:GetProfile().autoMode=="heal" then
+        local point,relative,relPoint,x,y=frame:GetPoint(1)
+        local target=pos.relPoint or pos.point
+        if point==pos.point and relative==UIParent and relPoint==target and x==pos.x and y==pos.y then return end
+        self.placed=false
+        frame:ClearAllPoints()
+        frame:SetPoint(pos.point,UIParent,target,pos.x,pos.y)
+        self.placed=true
+    elseif self.placed then
+        restoreRaid(def)
+    end
+end
+function raid:Update()
+    if settings().healingRaidEnabled then
+        if not self.watching then K.CharacterStats:Subscribe(self,queueRaid);self.watching=true end
+        placeGhost()
+        syncSize()
+    elseif self.watching then
+        K.CharacterStats:Unsubscribe(self);self.watching=nil
+    end
+    self:Apply()
+end
+function raid:Settings() return settings() end
+K:On("PLAYER_LOGIN",raid,function()
+    E:RegisterUnlockElements({healingDef},addon)
+    E:RegisterUnlockModeListener(addon.."HealingRaid",function(active)
+        if active then
+            raid:Apply()
+            placeGhost()
+        else
+            queueRaid()
+        end
+    end)
+    -- The raid module registers its native container after its login layout pass.
+    hooksecurefunc(E,"RegisterUnlockElements",function(_,elements)
+        if not settings().healingRaidEnabled then return end
+        for _,def in ipairs(elements or {}) do
+            if def.key==raidKey then queueRaid();return end
+        end
+    end)
+    raid:Update()
+end)
+K:On("PLAYER_REGEN_ENABLED",raid,queueRaid)
+K:On("PLAYER_ENTERING_WORLD",raid,queueRaid)
