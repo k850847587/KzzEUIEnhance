@@ -4,7 +4,7 @@
 ## Title-zhCN: KZZ Ellesmere 增强
 ## Notes-zhCN: 无限服专用，支持装备对比、快捷换装、EUI 原生属性方案、聊天增强和专业提醒。
 ## Author: KZZ
-## Version: 1.0.39
+## Version: 1.0.40
 ## Dependencies: EllesmereUI
 ## OptionalDeps: EllesmereUIDataBars, EllesmereUIQoL, KzzToolbox, QuestieDB
 ## SavedVariables: KzzEUIEnhanceDB
