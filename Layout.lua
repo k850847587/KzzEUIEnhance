@@ -63,6 +63,8 @@ local chat,chatDef,placeChat=anchor("ChatBar",L["聊天快捷条"],chatDefault,f
     return not (K.Chat.bar and K.Chat.bar:IsShown())
 end,710,function() return chatLeft, chatRight, 0, 0 end)
 
+local totemKey="HealingTotems"
+local manaTexture
 local watchedElements = { [chatDef.key] = chatDef }
 local movers, pendingSync = {}, {}
 local watchingMovers
@@ -89,7 +91,21 @@ local function watchMovers()
     hooksecurefunc(E, "_unlockAttachMover", function(mover, _, key)
         if type(key)=="string" and key:find("^KzzEUI_") then
             if mover._bg then mover._bg:SetAlpha(.72) end
-            if mover._label then
+            if key=="KzzEUI_"..totemKey then
+                -- The icon-sized mover clips the normal wrapped label.
+                if mover._label then mover._label:SetAlpha(0) end
+                if not mover.healingTotemIcon then
+                    local icon=mover:CreateTexture(nil,"ARTWORK")
+                    icon:SetPoint("CENTER")
+                    icon:SetTexture(manaTexture)
+                    icon:SetTexCoord(.075,.925,.075,.925)
+                    mover.healingTotemIcon=icon
+                    local caption=mover:CreateFontString(nil,"OVERLAY","GameFontNormalSmall")
+                    caption:SetPoint("BOTTOM",mover,"TOP",0,4)
+                    caption:SetText(moverPrefix..L["治疗图腾增益"])
+                end
+                mover.healingTotemIcon:SetSize(mover:GetSize())
+            elseif mover._label then
                 mover._label:SetWordWrap(true)
                 mover._label:SetNonSpaceWrap(true)
             end
@@ -383,6 +399,61 @@ local function healingRole()
     local role=UnitGroupRolesAssigned("player")
     return K.Plain(role) and role=="HEALER"
 end
+function raid:TotemSettings()
+    local box=_G.KzzRaidToolbox
+    return box and box.Totems and box.db and box.db.totems
+end
+
+local function hiddenTotems()
+    local db,opts=settings(),raid:TotemSettings()
+    return not (db.healingRaidEnabled and db.healingTotemsEnabled and opts and opts.enabled)
+end
+
+local totemGhost,totemDef,placeTotem=anchor(totemKey,L["治疗图腾增益"],
+    function() return {point="CENTER",x=0,y=-240} end,hiddenTotems,716)
+totemGhost:EnableMouse(false)
+local function sizeTotem()
+    local _,_,_,size=_G.KzzRaidToolbox.Totems:IconLayout({})
+    totemGhost:SetSize(size,size)
+end
+
+-- Keep the toolbox's saved anchor and six-icon editor independent of this mover.
+local function positionTotems()
+    local box=_G.KzzRaidToolbox
+    local t=box and box.Totems
+    if not t or not t.drag or t.moving or InCombatLockdown() then return end
+    if not hiddenTotems() and not E._unlockActive and not box.Movers.editing and healingRole() then
+        sizeTotem()
+        placeTotem()
+        local edge=t:Growth()=="LEFT" and "RIGHT" or "LEFT"
+        t.frame:ClearAllPoints()
+        t.frame:SetPoint(edge,totemGhost,edge)
+        raid.totemPlaced=true
+    elseif raid.totemPlaced then
+        raid.totemPlaced=nil
+        t.drag:Position()
+    end
+end
+
+local function bindTotems()
+    if not raid:TotemSettings() then return end
+    local box=_G.KzzRaidToolbox
+    local t=box.Totems
+    for _,buff in ipairs(t.definitions) do
+        if buff.key=="mana" then manaTexture="Interface\\Icons\\"..buff.icon;break end
+    end
+    sizeTotem()
+    placeTotem()
+    E:RegisterUnlockElements({totemDef},addon)
+    -- The toolbox rebuilds its native aura rows on login, spec changes and combat exit.
+    hooksecurefunc(t,"Apply",positionTotems)
+    hooksecurefunc(t,"Create",function()
+        -- Restore the live frame before the normal editor samples its center.
+        if box.Movers.editing and raid.totemPlaced then positionTotems() end
+    end)
+    positionTotems()
+end
+
 local function hiddenRaidMover()
     return not settings().healingRaidEnabled or not raidElement()
 end
@@ -417,6 +488,7 @@ local function restoreRaid(def)
 end
 function raid:Apply()
     if InCombatLockdown() then return end
+    positionTotems()
     local def=raidElement()
     if not def or not def.getFrame or not def.applyPosition then return end
     local frame=def.getFrame(raidKey)
@@ -476,11 +548,13 @@ function raid:Status()
     return L["当前职责为坦克、输出或未分配，使用 EUI 原位置。"]
 end
 K:On("PLAYER_LOGIN",raid,function()
+    bindTotems()
     E:RegisterUnlockElements({healingDef},addon)
     E:RegisterUnlockModeListener(addon.."HealingRaid",function(active)
         if active then
             raid:Apply()
             placeGhost()
+            if not hiddenTotems() then sizeTotem();placeTotem() end
         else
             queueRaid()
         end
@@ -499,6 +573,6 @@ end)
 for _,event in ipairs({"PLAYER_REGEN_ENABLED","PLAYER_ENTERING_WORLD","PLAYER_ROLES_ASSIGNED",
     "ROLE_CHANGED_INFORM","GROUP_ROSTER_UPDATE"}) do
     K:On(event,raid,function()
-        if settings().healingRaidEnabled or raid.placed then queueRaid() end
+        if settings().healingRaidEnabled or raid.placed or raid.totemPlaced then queueRaid() end
     end)
 end
