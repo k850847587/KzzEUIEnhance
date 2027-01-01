@@ -6,7 +6,7 @@
 ## Author: KZZ
 ## Version: 1.0.40
 ## Dependencies: EllesmereUI
-## OptionalDeps: EllesmereUIDataBars, EllesmereUIQoL, KzzToolbox, QuestieDB
+## OptionalDeps: EllesmereUIDataBars, EllesmereUIQoL, KzzToolbox, QuestieDB, HuZhuLayer
 ## SavedVariables: KzzEUIEnhanceDB
 ## Category: KZZ
 ## IconTexture: Interface\AddOns\KzzEUIEnhance\Media\KzzEUIIcon.tga

@@ -237,7 +237,7 @@ function U:BuildChannels(parent, y)
             db.quickChannels[key] = value
             applyChat()
         end)
-        if not entry.macro then
+        if not entry.macro and not entry.layer then
             switch("Tab", -225, function() return db.tabChannels[key] end, function(value)
                 db.tabChannels[key] = value
                 applyChat()
@@ -270,7 +270,8 @@ function U:BuildChannels(parent, y)
 
     local function refreshOrder()
         local offset = firstY
-        for index, key in ipairs(db.quickOrder) do
+        for index, item in ipairs(K.Chat:QuickEntries()) do
+            local key = item.key
             local entry = rows[key]
             if entry then
                 local frame = entry.frame
@@ -279,7 +280,7 @@ function U:BuildChannels(parent, y)
                     E.PanelPP.Point(frame, "TOPLEFT", parent, "TOPLEFT", E.CONTENT_PAD, offset)
                     if frame._origAnchor then frame._origAnchor[5] = offset end
                 end
-                local canMoveUp, canMoveDown = index > 1, index < #db.quickOrder
+                local canMoveUp, canMoveDown = index > 1, index < #entries
                 entry.up:SetEnabled(canMoveUp)
                 entry.up:SetAlpha(canMoveUp and 1 or 0.35)
                 entry.down:SetEnabled(canMoveDown)

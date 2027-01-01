@@ -20,8 +20,44 @@ local public = {
     {key="LFG",label=L["寻"],name=L["寻找组队"],color={0,1,0}},
 }
 local defaultOrder={"SAY","YELL","PARTY","RAID","INSTANCE_CHAT","GUILD","WORLD",
-    "BATTLEGROUND","GENERAL","TRADE","LFG","MACRO"}
+    "BATTLEGROUND","GENERAL","TRADE","LFG","MACRO","HUZHULAYER"}
 local macro={key="MACRO",label=L["宏"],name=L["宏窗口"],macro=true}
+local layer={key="HUZHULAYER",label=L["位面"],name=L["互助切位面"],layer=true}
+local function layerAddon()
+    local addon=_G.HuZhuLayer
+    if addon and type(addon.TogglePanel)=="function" then return addon end
+end
+
+-- Keep the original preference intact, including when KZZ is disabled on reload.
+local function hideLayerFloat(root)
+    if C.layerActive and root:IsShown() then root:Hide() end
+end
+function C:SyncLayerFloat(active)
+    local addon=layerAddon()
+    local root=addon and addon.floatRoot
+    if self.layerRoot~=root then
+        self.layerRoot=root
+        if root then root:HookScript("OnShow",hideLayerFloat) end
+    end
+    local wasActive=self.layerActive
+    self.layerActive=active
+    if not root then
+        -- HuZhuLayer creates the float lazily if it was hidden at login.
+        if active and addon and not self.layerHooked and addon.EnsureMinimap then
+            self.layerHooked=true
+            hooksecurefunc(addon,"EnsureMinimap",function()
+                if C.layerActive and addon.floatRoot then C:SyncLayerFloat(true) end
+            end)
+        end
+        return
+    end
+    if active then
+        hideLayerFloat(root)
+    elseif wasActive and not addon:IsFloatIconHidden() then
+        root:Show()
+    end
+end
+
 C.defaultOrder=defaultOrder
 C.fixed = fixed
 C.bigfootName = "大脚世界频道"
@@ -120,6 +156,7 @@ function C:QuickEntries()
     local byKey,result={},{}
     for _,entry in ipairs(self:Channels(true)) do byKey[entry.key]=entry end
     byKey.MACRO=macro
+    if layerAddon() then byKey.HUZHULAYER=layer end
     for _,key in ipairs(self:NormalizeOrder()) do result[#result+1]=byKey[key] end
     return result
 end
@@ -128,6 +165,7 @@ function C:MoveQuick(key,direction)
     for index,value in ipairs(order) do
         if value==key then
             local nextIndex=index+direction
+            if order[nextIndex]==layer.key and not layerAddon() then nextIndex=nextIndex+direction end
             if nextIndex<1 or nextIndex>#order then return false end
             order[index],order[nextIndex]=order[nextIndex],order[index]
             self:RefreshBar();K:Signal("CHANNELS")
@@ -137,7 +175,7 @@ function C:MoveQuick(key,direction)
     return false
 end
 function C:Select(edit, entry)
-    if self:Locked() or entry.macro or not canSelect(entry) then return false end
+    if self:Locked() or entry.macro or entry.layer or not canSelect(entry) then return false end
     edit:SetAttribute("chatType",entry.type or entry.key)
     if entry.id then edit:SetAttribute("channelTarget",entry.id) end
     if edit.UpdateHeader then edit:UpdateHeader() elseif ChatEdit_UpdateHeader then ChatEdit_UpdateHeader(edit) end
@@ -274,7 +312,8 @@ local function tooltip(button)
     GameTooltip:SetOwner(button,"ANCHOR_TOP")
     local entry=button.channel
     GameTooltip:AddLine(entry.name,1,1,1)
-    if entry.macro then GameTooltip:AddLine(L["点击打开或关闭宏窗口。"],.7,.75,.8)
+    if entry.layer then GameTooltip:AddLine(L["点击打开或关闭位面列表。"],.7,.75,.8)
+    elseif entry.macro then GameTooltip:AddLine(L["点击打开或关闭宏窗口。"],.7,.75,.8)
     else
         local command,channelName=quickCommand(entry)
         if command then
@@ -311,6 +350,16 @@ local function quickDraft()
     return ""
 end
 function C:QuickClick(entry)
+    if entry.layer then
+        local addon=layerAddon()
+        if not addon then return false end
+        if addon.RunPlayerClick then
+            addon:RunPlayerClick(function() addon:TogglePanel() end)
+        else
+            addon:TogglePanel()
+        end
+        return true
+    end
     if entry.macro then return self:OpenMacro() end
     local command=quickCommand(entry)
     if not command then K:Print(L["当前无法使用“"]..entry.name..L["”频道。"]);return false end
@@ -363,11 +412,13 @@ function C:RefreshBar()
     self.bar:Hide()
     for _,button in ipairs(self.buttons) do button:Hide() end
     if not config.enabled or not config.quickBar or not ChatFrame1 then
+        self:SyncLayerFloat(false)
         if K.Shout and K.Shout.window then K.Shout.window:Hide() end
         if K.Whispers and K.Whispers.window then K.Whispers.window:Hide() end
         return
     end
-    local shown=0
+    local shown,nextX=0,6
+    local showLayer=false
     local width=K.Clamp(config.buttonSize,18,40)
     local spacing=K.Clamp(config.barSpacing,-8,15)
     local size=K.Clamp(config.barFontSize,12,30)
@@ -387,11 +438,17 @@ function C:RefreshBar()
                 button:SetScript("OnClick",function(owner) C:QuickClick(owner.channel) end)
                 self.buttons[shown]=button
             end
-            button:SetSize(width,math.max(18,size+2))
-            button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",6+(shown-1)*(width+spacing),0)
             button.channel=entry
             button.text:SetFont(path,size,"OUTLINE")
             button.text:SetText(entry.label)
+            local buttonWidth=width
+            if entry.layer then
+                showLayer=true
+                buttonWidth=math.max(width,button.text:GetStringWidth()+6)
+            end
+            button:SetSize(buttonWidth,math.max(18,size+2))
+            button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
+            nextX=nextX+buttonWidth+spacing
             local color=entry.color
             if entry.macro then
                 local _,class=UnitClass("player")
@@ -404,7 +461,6 @@ function C:RefreshBar()
         end
     end
     local reference=shown>0 and self.buttons[1].text or nil
-    local nextX=6+shown*(width+spacing)
     local function append(button,buttonWidth)
         button:SetSize(buttonWidth,math.max(18,size+2))
         button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
@@ -441,6 +497,7 @@ function C:RefreshBar()
     append(self.toolboxButton,width)
     self.bar:SetSize(nextX-spacing+6,math.max(24,size+8))
     self.bar:Show()
+    self:SyncLayerFloat(showLayer)
 end
 function C:AutoJoinBigfoot(attempt)
     if not K.db.chat.enabled or not K.db.chat.autoBigfoot then return end
@@ -489,6 +546,11 @@ function C:Apply()
 end
 K:RegisterModule("Chat",function()
     C:NormalizeOrder()
+    K:On("ADDON_LOADED",C,function(_,name)
+        if name=="HuZhuLayer" then
+            K:After("chat-layer",0,function() C:RefreshBar();K:Signal("CHANNELS") end)
+        end
+    end)
     K:On("PLAYER_REGEN_DISABLED",C,function()
         K:CancelAfter("chat-bar");K:CancelAfter("chat-bigfoot");K:CancelAfter("chat-new")
         C.barPending=true
