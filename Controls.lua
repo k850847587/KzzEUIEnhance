@@ -466,12 +466,12 @@ function U:BuildRaidEnhancement(parent, y)
                 E:RefreshPage(true)
             end))
             if db.healingTotemsEnabled then
-                y = note(parent, y, L["在 EUI 解锁模式中拖动「治疗图腾增益」并保存。预览只显示一个法力之泉图腾，其他职责沿用打本工具箱的位置。"])
+                y = note(parent, y, L["在 EUI 解锁模式中拖动「治疗图腾增益」并保存。预览只显示一个法力之泉图腾，未启用治疗布局时沿用打本工具箱的位置。"])
             end
         end
         y = note(parent, y, raid:Status())
     end
-    return note(parent, y, L["在 EUI 解锁模式中拖动「治疗团队框体」并保存。任意职责都能编辑，退出编辑后按队伍分配的职责定位。"])
+    return note(parent, y, L["在 EUI 解锁模式中拖动「治疗团队框体」并保存。战场按当前天赋判断，其他场景按队伍职责判断。两种情况共用同一套治疗位置。"])
 end
 
 function U:BuildEaseOptions(parent, y)

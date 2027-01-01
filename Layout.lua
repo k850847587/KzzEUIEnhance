@@ -395,7 +395,14 @@ end
 local function healingDefault()
     return {point="CENTER",x=0,y=-150}
 end
+local function inBattleground()
+    local _,kind=IsInInstance()
+    return K.Plain(kind) and kind=="pvp"
+end
 local function healingRole()
+    -- Battlegrounds can leave the player unassigned. Use the active talent
+    -- profile there, independent of any manually selected stat display.
+    if inBattleground() then return K.CharacterStats:GetProfile().autoMode=="heal" end
     local role=UnitGroupRolesAssigned("player")
     return K.Plain(role) and role=="HEALER"
 end
@@ -532,10 +539,16 @@ function raid:Apply()
         restoreRaid(def)
     end
 end
+local function talentsChanged()
+    if inBattleground() then queueRaid() end
+end
 function raid:Update()
     if settings().healingRaidEnabled then
+        K.CharacterStats:Subscribe(self,talentsChanged)
         placeGhost()
         syncSize()
+    else
+        K.CharacterStats:Unsubscribe(self)
     end
     self:Apply()
 end
@@ -544,6 +557,10 @@ function raid:Settings() return settings() end
 function raid:Status()
     if not raidElement() then return L["请先启用 EUI 团队框体。"] end
     if InCombatLockdown() then return L["战斗中，脱战后自动刷新框体位置。"] end
+    if inBattleground() then
+        if healingRole() then return L["战场中，当前为治疗天赋，使用治疗位置。"] end
+        return L["战场中，未识别到治疗天赋，使用原位置。"]
+    end
     if healingRole() then return L["当前职责为治疗，使用治疗团队框体位置。"] end
     return L["当前职责为坦克、输出或未分配，使用 EUI 原位置。"]
 end
