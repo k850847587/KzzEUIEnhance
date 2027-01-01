@@ -38,7 +38,19 @@ end
 
 function M:Hint()
     if not database() then return L["未检测到兼容的 QuestieDB，请在插件列表中启用或更新 QuestieDB 后重载。"] end
-    return L["友方 NPC 姓名板上方显示可接任务叹号和可交任务问号。问号优先，低等级过滤只影响叹号。点击右侧三个点调整图标。"]
+    return L["友方 NPC 姓名板上方显示可接任务叹号和可交任务问号。普通任务为黄色，可重复任务为蓝色。问号优先，低等级过滤只影响叹号。点击右侧三个点调整图标。"]
+end
+
+-- QuestieDB specialFlags: repeatable. questFlags: daily, weekly, monthly.
+local function isRepeatable(id)
+    local q=libDB.Quest
+    if q.specialFlags and bit.band(q.specialFlags(id) or 0,1)~=0 then return true end
+    if q.questFlags and bit.band(q.questFlags(id) or 0,4096+32768+65536)~=0 then return true end
+    if C_QuestLog.IsRepeatableQuest then
+        local ok,value=pcall(C_QuestLog.IsRepeatableQuest,id)
+        return ok and K.Plain(value) and value==true
+    end
+    return false
 end
 
 local function scanLog()
@@ -62,7 +74,10 @@ local function scanLog()
                         retry = true
                     end
                 end
-                for _, npcID in ipairs(ids or {}) do result[npcID] = true end
+                local sign = isRepeatable(id) and "blueTurnIn" or "?"
+                for _, npcID in ipairs(ids or {}) do
+                    if not result[npcID] or sign=="blueTurnIn" then result[npcID]=sign end
+                end
             end
         end
     end
@@ -113,22 +128,26 @@ local function findOffer(npc)
     if not ids then return end
     local level=UnitLevel("player")
     local range=C_QuestLog.GetTrivialRange and C_QuestLog.GetTrivialRange() or GetQuestGreenRange and GetQuestGreenRange() or 5
-    local low
+    local offer,low
     for _,id in ipairs(ids) do
         if canAccept(libDB.Quest,id,level) then
             local qLevel=libDB.Quest.questLevel(id) or 0
-            if qLevel<=0 or qLevel>=level-range then return "!" end
-            low="low"
+            if qLevel<=0 or qLevel>=level-range then
+                if isRepeatable(id) then return "blueOffer" end
+                offer="!"
+            elseif not offer and low~="lowBlue" then
+                low=isRepeatable(id) and "lowBlue" or "low"
+            end
         end
     end
-    return low
+    return offer or low
 end
 local function offerFor(id)
     if offers[id]==nil then
         local ok, sign=pcall(findOffer,id)
         offers[id]=ok and sign or false
     end
-    if offers[id]=="low" and M:Settings().hideLow then return end
+    if (offers[id]=="low" or offers[id]=="lowBlue") and M:Settings().hideLow then return end
     return offers[id]
 end
 
@@ -150,8 +169,8 @@ local function draw(unit, plate)
         return
     end
     local guid, id = friendly(unit)
-    local sign = id and (ready[id] and "?" or offerFor(id))
-    if guid and guid == previewGUID then sign = "?" end
+    local sign = id and (ready[id] or offerFor(id))
+    if guid and guid == previewGUID and not sign then sign = "?" end
     if not sign then
         if marker then marker:Hide() end
         return
@@ -170,8 +189,10 @@ local function draw(unit, plate)
     marker.unit = unit
     marker:SetSize(db.size, db.size)
     marker.glyph:SetFont(STANDARD_TEXT_FONT, db.size, "THICKOUTLINE")
-    marker.glyph:SetText(sign=="low" and "!" or sign)
-    if sign=="low" then
+    marker.glyph:SetText((sign=="?" or sign=="blueTurnIn") and "?" or "!")
+    if sign=="blueOffer" or sign=="blueTurnIn" or sign=="lowBlue" then
+        marker.glyph:SetTextColor(.04, .62, 1)
+    elseif sign=="low" then
         marker.glyph:SetTextColor(.72, .72, .72)
     else
         marker.glyph:SetTextColor(1, .83, .08)
