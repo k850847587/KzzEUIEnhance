@@ -20,7 +20,12 @@ local public = {
     {key="LFG",label=L["寻"],name=L["寻找组队"],color={0,1,0}},
 }
 local defaultOrder={"SAY","YELL","PARTY","RAID","INSTANCE_CHAT","GUILD","WORLD",
-    "BATTLEGROUND","GENERAL","TRADE","LFG","MACRO","HUZHULAYER"}
+    "BATTLEGROUND","GENERAL","TRADE","LFG","MACRO","HUZHULAYER","WHISPER_HISTORY","SHOUT","TOOLBOX"}
+local actions={
+    WHISPER_HISTORY={key="WHISPER_HISTORY",label=L["密语"],name=L["密语记录"],action=true},
+    SHOUT={key="SHOUT",label=L["喊话"],name=L["自动喊话"],action=true},
+    TOOLBOX={key="TOOLBOX",label="K",name=L["KZZ 工具箱"],action=true},
+}
 local macro={key="MACRO",label=L["宏"],name=L["宏窗口"],macro=true}
 local layer={key="HUZHULAYER",label=L["位面"],name=L["互助切位面"],layer=true}
 local function layerAddon()
@@ -155,6 +160,7 @@ end
 function C:QuickEntries()
     local byKey,result={},{}
     for _,entry in ipairs(self:Channels(true)) do byKey[entry.key]=entry end
+    for key,entry in pairs(actions) do byKey[key]=entry end
     byKey.MACRO=macro
     if layerAddon() then byKey.HUZHULAYER=layer end
     for _,key in ipairs(self:NormalizeOrder()) do result[#result+1]=byKey[key] end
@@ -175,7 +181,7 @@ function C:MoveQuick(key,direction)
     return false
 end
 function C:Select(edit, entry)
-    if self:Locked() or entry.macro or entry.layer or not canSelect(entry) then return false end
+    if self:Locked() or entry.macro or entry.layer or entry.action or not canSelect(entry) then return false end
     edit:SetAttribute("chatType",entry.type or entry.key)
     if entry.id then edit:SetAttribute("channelTarget",entry.id) end
     if edit.UpdateHeader then edit:UpdateHeader() elseif ChatEdit_UpdateHeader then ChatEdit_UpdateHeader(edit) end
@@ -401,6 +407,35 @@ local function openToolbox(_, mouse)
         K:Print(L["请在插件列表启用 KZZ 打本工具箱。"])
     end
 end
+function C:ActionButton(entry,path,size)
+    if entry.key=="WHISPER_HISTORY" and K.Whispers then
+        if not self.whisperButton then
+            local b=barAction(self.bar,entry.label,entry.name,function(_,mouse)
+                K.Whispers:Open(mouse=="RightButton")
+            end)
+            b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+            b:HookScript("OnEnter",function()
+                GameTooltip:AddLine(L["左键查看密语记录，右键打开记录设置。"],1,1,1)
+                GameTooltip:Show()
+            end)
+            self.whisperButton=b
+        end
+        self.whisperButton.text:SetFont(path,size,"OUTLINE")
+        K.Whispers:UpdateButton()
+        return self.whisperButton
+    elseif entry.key=="SHOUT" and K.Shout and K.Shout.CreateButton then
+        local button=K.Shout:CreateButton(self.bar)
+        K.Shout:ApplyButtonFont(self.widthProbe,path,size)
+        return button
+    elseif entry.key=="TOOLBOX" then
+        if not self.toolboxButton then
+            self.toolboxButton=barAction(self.bar,entry.label,entry.name,openToolbox,true)
+        end
+        self.toolboxButton.text:SetFont(path,size,"THICKOUTLINE")
+        return self.toolboxButton
+    end
+end
+
 function C:RefreshBar()
     if InCombatLockdown() then self.barPending=true;return end
     self.barPending=false
@@ -411,6 +446,12 @@ function C:RefreshBar()
     local config=K.db.chat
     self.bar:Hide()
     for _,button in ipairs(self.buttons) do button:Hide() end
+    if self.whisperButton then self.whisperButton:Hide() end
+    if self.toolboxButton then self.toolboxButton:Hide() end
+    if K.Shout and K.Shout.button then K.Shout.button:Hide() end
+    if K.Shout and K.Shout.window and K.Shout.anchor==K.Shout.button and config.quickChannels.SHOUT==false then
+        K.Shout.window:Hide()
+    end
     if not config.enabled or not config.quickBar or not ChatFrame1 then
         self:SyncLayerFloat(false)
         if K.Shout and K.Shout.window then K.Shout.window:Hide() end
@@ -418,6 +459,7 @@ function C:RefreshBar()
         return
     end
     local shown,nextX=0,6
+    local hasButtons=false
     local showLayer=false
     local width=K.Clamp(config.buttonSize,18,40)
     local spacing=K.Clamp(config.barSpacing,-8,15)
@@ -432,6 +474,7 @@ function C:RefreshBar()
     self.widthProbe:SetFont(path,size,"OUTLINE")
     local padding=width-self.widthProbe:GetStringWidth()
     local function append(button)
+        hasButtons=true
         local buttonWidth=math.max(1,button.text:GetStringWidth()+padding)
         button:SetSize(buttonWidth,math.max(18,size+2))
         button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
@@ -439,7 +482,12 @@ function C:RefreshBar()
         nextX=nextX+buttonWidth+spacing
     end
     for _,entry in ipairs(self:QuickEntries()) do
-        if config.quickChannels[entry.key]~=false then
+        if entry.action then
+            if config.quickChannels[entry.key]~=false then
+                local button=self:ActionButton(entry,path,size)
+                if button then append(button) end
+            end
+        elseif config.quickChannels[entry.key]~=false then
             shown=shown+1
             local button=self.buttons[shown]
             if not button then
@@ -468,36 +516,10 @@ function C:RefreshBar()
             append(button)
         end
     end
-    local reference=shown>0 and self.buttons[1].text or nil
-    if K.Whispers then
-        if not self.whisperButton then
-            local b=barAction(self.bar,L["密语"],L["密语记录"],function(_,mouse)
-                K.Whispers:Open(mouse=="RightButton")
-            end)
-            b:RegisterForClicks("LeftButtonUp","RightButtonUp")
-            b:HookScript("OnEnter",function()
-                GameTooltip:AddLine(L["左键查看密语记录，右键打开记录设置。"],1,1,1)
-                GameTooltip:Show()
-            end)
-            self.whisperButton=b
-        end
-        local b=self.whisperButton
-        local actualPath,actualSize,flags
-        if reference then actualPath,actualSize,flags=reference:GetFont() end
-        b.text:SetFont(actualPath or path,actualSize or size,flags or "OUTLINE")
-        append(b)
-        K.Whispers:UpdateButton()
+    if not hasButtons then
+        self:SyncLayerFloat(false)
+        return
     end
-    if K.Shout and K.Shout.CreateButton then
-        local b=K.Shout:CreateButton(self.bar)
-        K.Shout:ApplyButtonFont(reference,path,size)
-        append(b)
-    end
-    if not self.toolboxButton then
-        self.toolboxButton=barAction(self.bar,"K",L["KZZ 工具箱"],openToolbox,true)
-    end
-    self.toolboxButton.text:SetFont(path,size,"THICKOUTLINE")
-    append(self.toolboxButton)
     self.bar:SetSize(nextX-spacing+6,math.max(24,size+8))
     self.bar:Show()
     self:SyncLayerFloat(showLayer)

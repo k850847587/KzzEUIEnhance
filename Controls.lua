@@ -237,7 +237,7 @@ function U:BuildChannels(parent, y)
             db.quickChannels[key] = value
             applyChat()
         end)
-        if not entry.macro and not entry.layer then
+        if not entry.macro and not entry.layer and not entry.action then
             switch("Tab", -225, function() return db.tabChannels[key] end, function(value)
                 db.tabChannels[key] = value
                 applyChat()
