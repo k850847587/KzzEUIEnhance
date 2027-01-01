@@ -190,7 +190,11 @@ event:SetScript("OnEvent", function(self, signal, name)
 end)
 
 SLASH_KZZEUIENHANCE1 = "/kzzeui"
-SlashCmdList.KZZEUIENHANCE = function()
+SlashCmdList.KZZEUIENHANCE = function(message)
+    if A.engine and A.engine.Whispers and (message or ""):lower():match("^%s*whispers%s*$") then
+        A.engine.Whispers:Open()
+        return
+    end
     if InCombatLockdown() then
         print(A.title .. L["：脱战后可以打开设置。"])
     elseif not register() or not EllesmereUI.OpenPlugin(addonName, "Macros", A.page) then

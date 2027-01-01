@@ -34,6 +34,8 @@ EquipmentInfo.lua
 EquipmentPanel.lua
 Changelog.lua
 Controls.lua
+Whispers.lua
+WhisperUI.lua
 Shout.lua
 Layout.lua
 Integration.lua

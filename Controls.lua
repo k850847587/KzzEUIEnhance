@@ -174,6 +174,11 @@ function U:BuildChatBar(parent, y)
         slider(L["快捷条字号"], db, "barFontSize", 12, 30, refreshBar),
         slider(L["按钮宽度"], db, "buttonSize", 18, 40, refreshBar))
     y = row(parent, y, slider(L["文字间距"], db, "barSpacing", -8, 15, refreshBar))
+    if K.Whispers then
+        local _, height = E.Widgets:WideButton(parent, L["打开密语记录"], y, function() K.Whispers:Open() end, 160)
+        y = y - height
+        y = note(parent, y, L["左键查看密语记录，右键打开记录设置。"])
+    end
     y = note(parent, y, L["频道顺序在「频道选择」里调整。"])
     return note(parent, y, L["通过 EUI 解锁模式移动聊天快捷条。"])
 end

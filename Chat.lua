@@ -364,6 +364,7 @@ function C:RefreshBar()
     for _,button in ipairs(self.buttons) do button:Hide() end
     if not config.enabled or not config.quickBar or not ChatFrame1 then
         if K.Shout and K.Shout.window then K.Shout.window:Hide() end
+        if K.Whispers and K.Whispers.window then K.Whispers.window:Hide() end
         return
     end
     local shown=0
@@ -408,6 +409,25 @@ function C:RefreshBar()
         button:SetSize(buttonWidth,math.max(18,size+2))
         button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
         button:Show();nextX=nextX+buttonWidth+spacing
+    end
+    if K.Whispers then
+        if not self.whisperButton then
+            local b=barAction(self.bar,L["密语"],L["密语记录"],function(_,mouse)
+                K.Whispers:Open(mouse=="RightButton")
+            end)
+            b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+            b:HookScript("OnEnter",function()
+                GameTooltip:AddLine(L["左键查看密语记录，右键打开记录设置。"],1,1,1)
+                GameTooltip:Show()
+            end)
+            self.whisperButton=b
+        end
+        local b=self.whisperButton
+        local actualPath,actualSize,flags
+        if reference then actualPath,actualSize,flags=reference:GetFont() end
+        b.text:SetFont(actualPath or path,actualSize or size,flags or "OUTLINE")
+        append(b,math.max(width,b.text:GetStringWidth()+6))
+        K.Whispers:UpdateButton()
     end
     if K.Shout and K.Shout.CreateButton then
         local b=K.Shout:CreateButton(self.bar)
@@ -456,6 +476,7 @@ function C:ScheduleBigfoot()
 end
 function C:Apply()
     if not K.db then return end
+    if K.Whispers then K.Whispers:Apply() end
     if InCombatLockdown() then self.applyPending=true;return end
     self.applyPending=false
     for i=1,(NUM_CHAT_WINDOWS or 10) do self:Attach(_G["ChatFrame"..i]) end
