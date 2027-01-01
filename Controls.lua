@@ -8,7 +8,7 @@ A.controls=U
 
 local E = EllesmereUI
 
-local function useAccent(paint)
+function A.UseAccent(paint)
     E.RegAccent({ type = "callback", fn = paint })
     paint(E.GetAccentColor())
 end
@@ -18,10 +18,17 @@ function A.StylePopup(frame, title)
     local background = E.SolidTex(frame, "BACKGROUND", dark.r, dark.g, dark.b, 0.98)
     background:SetAllPoints()
     local border = E.MakeRoundedBorder(frame, 1, 1, 1, 0.45, background)
-    useAccent(function(r, g, b)
+    local opacity = 1
+    local function paint(r, g, b)
         title:SetTextColor(r, g, b)
-        border:SetColor(r, g, b, 0.58)
-    end)
+        border:SetColor(r, g, b, 0.58 * opacity)
+    end
+    function frame:SetPopupOpacity(alpha)
+        opacity = alpha
+        background:SetColorTexture(dark.r, dark.g, dark.b, alpha)
+        paint(E.GetAccentColor())
+    end
+    A.UseAccent(paint)
 end
 
 function A.PopupButton(parent, text, width, height, onClick)
@@ -34,11 +41,14 @@ function A.PopupButton(parent, text, width, height, onClick)
     local hovered
     local function paint(r, g, b)
         local selected = button.selected
+        local alpha = button.backgroundAlpha or 1
         colors[1], colors[2], colors[3], colors[4] = unpack(base, 1, 4)
         if selected then colors[1], colors[2], colors[3], colors[4] = r, g, b, 0.18 end
         colors[5], colors[6], colors[7], colors[8] = r, g, b, 0.25
         colors[9], colors[10], colors[11], colors[12] = r, g, b, selected and 0.9 or 0.42
         colors[13], colors[14], colors[15], colors[16] = r, g, b, 1
+        colors[4], colors[8] = colors[4] * alpha, colors[8] * alpha
+        colors[12], colors[16] = colors[12] * alpha, colors[16] * alpha
         local bgIndex, borderIndex = 1, 9
         if hovered then bgIndex, borderIndex = 5, 13 end
         bg:SetColorTexture(unpack(colors, bgIndex, bgIndex + 3))
@@ -49,7 +59,7 @@ function A.PopupButton(parent, text, width, height, onClick)
     button:HookScript("OnEnter", function() hovered = true end)
     button:HookScript("OnLeave", function() hovered = false end)
     button:HookScript("OnHide", function() hovered = false; button:RefreshStyle() end)
-    useAccent(paint)
+    A.UseAccent(paint)
     return button
 end
 
@@ -90,7 +100,7 @@ function A.PopupCheckbox(parent, text, width, getValue, setValue)
     button:SetScript("OnEnter", function() hovered = true; paint(E.GetAccentColor()) end)
     button:SetScript("OnLeave", function() hovered = false; paint(E.GetAccentColor()) end)
     button:Refresh()
-    useAccent(paint)
+    A.UseAccent(paint)
     return button
 end
 
@@ -114,7 +124,7 @@ function A.StyleInput(box, viewport, accentFocus)
     local function refresh() paint(E.GetAccentColor()) end
     box:HookScript("OnEditFocusGained", refresh)
     box:HookScript("OnEditFocusLost", refresh)
-    if accentFocus then useAccent(paint) else refresh() end
+    if accentFocus then A.UseAccent(paint) else refresh() end
 end
 
 local function row(parent, y, left, right)

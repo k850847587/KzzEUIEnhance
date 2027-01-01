@@ -3,58 +3,31 @@ if not A.engine or A.shared then return end
 local K,L=A.engine,A.L
 local W=K.Whispers
 local E=EllesmereUI
-local backdrop={bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1}
-
-local function panel(frame,r,g,b,alpha)
-    frame:SetBackdrop(backdrop)
-    frame:SetBackdropColor(r or .026,g or .029,b or .04,alpha or .98)
-    frame:SetBackdropBorderColor(.09,.11,.14,1)
-end
 local function font(parent,size,color)
     local label=E.MakeFont(parent,size)
     label:SetJustifyH("LEFT")
     label:SetTextColor(unpack(color or {.94,.95,.97}))
     return label
 end
-local function paint(b)
-    local a=b.backgroundAlpha or 1
-    local r,g,bl=E.GetAccentColor()
-    if b.selected or b.hovered then
-        b:SetBackdropColor(r*.18,g*.18,bl*.18,a)
-        b:SetBackdropBorderColor(r,g,bl,a)
-    else
-        b:SetBackdropColor(.055,.073,.095,a)
-        b:SetBackdropBorderColor(.13,.18,.23,a)
-    end
-end
 local function button(parent,text,width,callback)
-    local b=CreateFrame("Button",nil,parent,"BackdropTemplate")
-    b:SetSize(width,30);panel(b)
-    b.label=font(b,14);b.label:SetPoint("CENTER");b.label:SetText(text)
-    b:SetScript("OnEnter",function() b.hovered=true;paint(b) end)
-    b:SetScript("OnLeave",function() b.hovered=false;paint(b) end)
-    b:SetScript("OnClick",callback);paint(b)
-    return b
+    return A.PopupButton(parent,text,width,30,callback)
 end
 local function enabled(b,on)
     b:SetEnabled(on);b:SetAlpha(on and 1 or .45)
 end
-local function scrollFrame(parent)
-    local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    function scroll:SyncScrollBar()
-        self:UpdateScrollChildRect()
-        local range=self:GetVerticalScrollRange()
-        if self:GetVerticalScroll()>range then self:SetVerticalScroll(range) end
-    end
-    return scroll
-end
 local function slider(parent,label,get,set,lo,hi,step,width)
-    local s=CreateFrame("Slider",nil,parent,"BackdropTemplate")
+    local s=CreateFrame("Slider",nil,parent)
     s:SetSize(width,10);s:SetOrientation("HORIZONTAL")
     s:SetMinMaxValues(lo,hi);s:SetValueStep(step);s:SetObeyStepOnDrag(true)
-   panel(s,.06,.07,.08,1)
+    local track=E.SolidTex(s,"BACKGROUND",E.SL_INPUT_R,E.SL_INPUT_G,E.SL_INPUT_B,E.SL_INPUT_A)
+    track:SetAllPoints()
+    local border=E.MakeRoundedBorder(s,1,1,1,.4,track)
     local thumb=s:CreateTexture(nil,"OVERLAY")
-    thumb:SetSize(12,18);thumb:SetColorTexture(E.GetAccentColor())
+    thumb:SetSize(12,18)
+    A.UseAccent(function(r,g,b)
+        thumb:SetColorTexture(r,g,b,1)
+        border:SetColor(r,g,b,.42)
+    end)
     s:SetThumbTexture(thumb)
     local title=font(s,14);title:SetPoint("BOTTOMLEFT",s,"TOPLEFT",0,10);title:SetText(label)
     local value=font(s,14);value:SetPoint("BOTTOMRIGHT",s,"TOPRIGHT",0,10)
@@ -83,13 +56,11 @@ function W:ApplyTransparency()
     local db=K.db.whispers
     self.contactAlpha=1-K.Clamp(db.listTransparency,0,100)/100
     self.recordAlpha=1-K.Clamp(db.recordTransparency,0,100)/100
-    local function backdrop(frame,opacity)
-        if frame then frame:SetBackdropColor(.026,.029,.04,opacity);frame:SetBackdropBorderColor(.09,.11,.14,opacity) end
-    end
     local function fade(button,opacity)
-        button.backgroundAlpha=opacity;paint(button)
+        button.backgroundAlpha=opacity;button:RefreshStyle()
     end
-    backdrop(self.window,self.contactAlpha);backdrop(self.detail,self.recordAlpha)
+    if self.window then self.window:SetPopupOpacity(self.contactAlpha) end
+    if self.detail then self.detail:SetPopupOpacity(self.recordAlpha) end
     if self.view then
         for _,button in ipairs(self.view.mainButtons or {}) do fade(button,self.contactAlpha) end
         for _,button in ipairs(self.view.detailButtons or {}) do fade(button,self.recordAlpha) end
@@ -157,10 +128,12 @@ function W:RefreshList()
             if not row then
                 row=button(view.listContent,"",210,function() end);row:SetHeight(23)
                 row.portrait=row:CreateTexture(nil,"ARTWORK");row.portrait:SetSize(20,20);row.portrait:SetPoint("LEFT",2,0)
-                row.label:ClearAllPoints();row.label:SetPoint("LEFT",26,0);row.label:SetWidth(138);row.label:SetWordWrap(false)
-                row.unread=font(row,10,{.38,.77,1});row.unread:SetPoint("RIGHT",-26,0)
+                -- Keep the class colour separate from the EUI button's hover label.
+                row.label=font(row,14);row.label:SetPoint("LEFT",26,0);row.label:SetWidth(138);row.label:SetWordWrap(false)
+                row.unread=font(row,10);row.unread:SetPoint("RIGHT",-26,0)
+                A.UseAccent(function(r,g,b) row.unread:SetTextColor(r,g,b) end)
                 row.remove=button(row,"×",22,function() W:ShowConfirm(row.threadID) end)
-                row.remove:SetHeight(21);row.remove:SetPoint("RIGHT",0,0);row.remove.label:SetTextColor(.92,.35,.35)
+                row.remove:SetHeight(21);row.remove:SetPoint("RIGHT",0,0)
                 row:SetScript("OnClick",function(owner) W:Reply(owner.threadID) end)
                 row:HookScript("OnEnter",function(owner) W:ShowThread(owner.threadID,owner) end)
                 row:HookScript("OnLeave",function() W:ScheduleDetailHide() end)
@@ -169,8 +142,8 @@ function W:RefreshList()
                 view.rows[i]=row
             end
             if self.hoveredRow==row and row.threadID~=thread.id then pending={id=thread.id,row=row} end
-            row.backgroundAlpha=self.contactAlpha or .92;row.remove.backgroundAlpha=row.backgroundAlpha;paint(row.remove)
-            row.threadID=thread.id;row.selected=thread.id==self.selected and self.detail:IsShown();paint(row)
+            row.backgroundAlpha=self.contactAlpha or .92;row.remove.backgroundAlpha=row.backgroundAlpha;row.remove:RefreshStyle()
+            row.threadID=thread.id;row.selected=thread.id==self.selected and self.detail:IsShown();row:RefreshStyle()
             row:ClearAllPoints();row:SetPoint("TOPLEFT",0,-(index-1)*24)
             row.label:SetText(thread.display or thread.name)
             if row.selected or thread.unread>0 then row.label:SetTextColor(color(thread))
@@ -186,7 +159,11 @@ function W:RefreshList()
         elseif row then row:Hide() end
     end
     for i=visible+1,#view.rows do view.rows[i]:Hide() end
-    view.listScroll:SyncScrollBar();self.listUpdating=false
+    view.listScroll:UpdateScrollChildRect()
+    if view.listScroll:GetVerticalScroll()>view.listScroll:GetVerticalScrollRange() then
+        view.scrollTo(view.listScroll:GetVerticalScrollRange())
+    end
+    view.updateThumb();self.listUpdating=false
     if pending then
         if self.viewUpdating then self.pendingHover=pending else self:ShowThread(pending.id,pending.row) end
     end
@@ -201,9 +178,9 @@ function W:RefreshView(force)
     if not self.index[self.selected or ""] then self.selected=nil;self:HideDetail() end
     local thread=self.selected and self.index[self.selected]
     if thread then
-        view.title:SetText((thread.display or thread.name)..L[" 密语记录"]);view.title:SetTextColor(color(thread))
+        view.title:SetText((thread.display or thread.name)..L[" 密语记录"])
         view.meta:SetText((thread.battleTag or thread.name).."  ·  "..#thread.messages..L[" 条"])
-    else view.title:SetText(L["密语记录"]);view.title:SetTextColor(.94,.95,.97);view.meta:SetText(L["暂无密语记录"]) end
+    else view.title:SetText(L["密语记录"]);view.meta:SetText(L["暂无密语记录"]) end
     if self.detail:IsShown() and (force or view.rendered~=self.selected) then
         view.messages:Clear();view.rendered=self.selected
         if thread then for _,message in ipairs(thread.messages) do self:DrawMessage(message,thread) end end
@@ -224,9 +201,10 @@ end
 function W:ShowConfirm(id)
     K:CancelAfter(hoverJob)
     if not self.confirm then
-        local f=CreateFrame("Frame",nil,self.window,"BackdropTemplate");self.confirm=f
-        f:SetSize(360,140);f:SetPoint("CENTER");f:SetClampedToScreen(true);f:SetFrameLevel(self.window:GetFrameLevel()+30);f:EnableMouse(true);panel(f)
+        local f=CreateFrame("Frame",nil,self.window);self.confirm=f
+        f:SetSize(360,140);f:SetPoint("CENTER");f:SetClampedToScreen(true);f:SetFrameLevel(self.window:GetFrameLevel()+30);f:EnableMouse(true)
         f.label=font(f,15);f.label:SetPoint("TOPLEFT",18,-20);f.label:SetWidth(324);f.label:SetWordWrap(true)
+        A.StylePopup(f,f.label)
         local yes=button(f,L["确认删除"],140,function() local key=f.key;f:Hide();W:Delete(key) end)
         yes:SetPoint("BOTTOMLEFT",24,18)
         local no=button(f,L["取消"],140,function() f:Hide() end);no:SetPoint("BOTTOMRIGHT",-24,18)
@@ -243,16 +221,22 @@ function W:ShowCopy()
     if not self.selected then return end
     K:CancelAfter(hoverJob)
     if not self.copy then
-        local f=CreateFrame("Frame",nil,self.window,"BackdropTemplate");self.copy=f
-        f:SetSize(660,390);f:SetPoint("CENTER");f:SetClampedToScreen(true);f:SetFrameLevel(self.window:GetFrameLevel()+20);f:EnableMouse(true);panel(f)
-        local title=font(f,18,{.38,.77,1});title:SetPoint("TOPLEFT",16,-15);title:SetText(L["复制记录"])
+        local f=CreateFrame("Frame",nil,self.window);self.copy=f
+        f:SetSize(660,390);f:SetPoint("CENTER");f:SetClampedToScreen(true);f:SetFrameLevel(self.window:GetFrameLevel()+20);f:EnableMouse(true)
+        local title=font(f,16);title:SetPoint("TOPLEFT",16,-15);title:SetText(L["复制记录"])
+        A.StylePopup(f,title)
         local close=button(f,"×",30,function() f:Hide() end);close:SetPoint("TOPRIGHT",-10,-10)
-        local scroll=scrollFrame(f);scroll:SetPoint("TOPLEFT",14,-54);scroll:SetSize(600,286)
+        local scroll=CreateFrame("ScrollFrame",nil,f);scroll:SetPoint("TOPLEFT",14,-54);scroll:SetSize(600,286)
         local edit=CreateFrame("EditBox",nil,scroll);edit:SetMultiLine(true);edit:SetAutoFocus(false)
-        edit:SetFont(GameFontNormal:GetFont(),14,"");edit:SetWidth(588);edit:SetTextInsets(6,6,6,6)
+        edit:SetWidth(588);edit:SetTextInsets(6,6,6,6)
+        A.StyleInput(edit,scroll,true)
         edit:SetScript("OnEscapePressed",function() edit:ClearFocus();f:Hide() end)
         scroll:SetScrollChild(edit);f.edit,f.scroll=edit,scroll
-        f.measure=font(f,14);f.measure:SetWidth(576);f.measure:SetWordWrap(true);f.measure:Hide()
+        local _,scrollTo=E.AttachSmoothScrollbar(scroll,{child=edit,panelWheel=true,passWheel=true})
+        f.scrollTo=scrollTo
+        edit:EnableMouseWheel(true)
+        edit:SetScript("OnMouseWheel",function(_,delta) scroll:GetScript("OnMouseWheel")(scroll,delta) end)
+        f.measure=font(f,13);f.measure:SetFont(edit:GetFont());f.measure:SetWidth(576);f.measure:SetWordWrap(true);f.measure:Hide()
         local tip=font(f,12,{.66,.7,.76});tip:SetPoint("BOTTOMLEFT",16,16);tip:SetText(L["Ctrl＋A 全选，Ctrl＋C 复制"])
         f:SetScript("OnHide",function()
             if W.window:IsShown() then
@@ -263,16 +247,17 @@ function W:ShowCopy()
     end
     local value=self:Export();self.copy.measure:SetText(value)
     self.copy.edit:SetHeight(math.max(286,self.copy.measure:GetStringHeight()+18))
-    self.copy.edit:SetText(value);self.copy:Show();self.copy.scroll:SetVerticalScroll(0)
-    self.copy.scroll:SyncScrollBar();self.copy.edit:SetFocus();self.copy.edit:HighlightText()
+    self.copy.edit:SetText(value);self.copy:Show();self.copy.scroll:UpdateScrollChildRect()
+    self.copy.scrollTo(0);self.copy.edit:SetFocus();self.copy.edit:HighlightText()
 end
 function W:ShowSettings()
     self:HideDetail()
     if not self.settings then
-        local f=CreateFrame("Frame",nil,self.window,"BackdropTemplate");self.settings=f
-        f:SetSize(370,410);f:SetPoint("CENTER");f:SetClampedToScreen(true);f:SetFrameLevel(self.window:GetFrameLevel()+15);f:EnableMouse(true);panel(f)
+        local f=CreateFrame("Frame",nil,self.window);self.settings=f
+        f:SetSize(370,410);f:SetPoint("CENTER");f:SetClampedToScreen(true);f:SetFrameLevel(self.window:GetFrameLevel()+15);f:EnableMouse(true)
         f:Hide()
-        local title=font(f,18,{.38,.77,1});title:SetPoint("TOPLEFT",18,-16);title:SetText(L["密语记录设置"])
+        local title=font(f,16);title:SetPoint("TOPLEFT",18,-16);title:SetText(L["密语记录设置"])
+        A.StylePopup(f,title)
         local close=button(f,"×",30,function() f:Hide() end);close:SetPoint("TOPRIGHT",-10,-10)
         f.controls={}
         for i,entry in ipairs({{key="enabled",name=L["启用密语记录"]},{key="sound",name=L["新密语提示音"]}}) do
@@ -290,9 +275,13 @@ function W:ShowSettings()
         end
         local clear=button(f,L["清空全部记录"],180,function() W:ShowConfirm() end);clear:SetPoint("BOTTOMLEFT",18,18)
         f:SetScript("OnShow",function() for _,control in ipairs(f.controls) do control:Refresh() end end)
-        f:SetScript("OnHide",function() if W.window:IsShown() then W:RefreshView() end end)
+        f:SetScript("OnHide",function()
+            W.view.settings.selected=false;W.view.settings:RefreshStyle()
+            if W.window:IsShown() then W:RefreshView() end
+        end)
     end
     self.settings:SetShown(not self.settings:IsShown())
+    self.view.settings.selected=self.settings:IsShown();self.view.settings:RefreshStyle()
 end
 function W:PositionWindow()
     local f=self.window;if not f then return end
@@ -309,11 +298,12 @@ function W:PositionWindow()
 end
 function W:CreateWindow()
     if self.window then return end
-    local f=CreateFrame("Frame","KzzEUIEnhanceWhisperHistory",UIParent,"BackdropTemplate")
+    local f=CreateFrame("Frame","KzzEUIEnhanceWhisperHistory",UIParent)
     self.window=f;f:SetSize(240,350);f:SetPoint("BOTTOMLEFT",UIParent,"BOTTOMLEFT",0,0)
     f:SetFrameStrata("DIALOG");f:SetToplevel(true);f:SetMovable(true);f:SetClampedToScreen(true);f:EnableMouse(true)
-    panel(f,.026,.029,.04,.92);f:Hide();table.insert(UISpecialFrames,"KzzEUIEnhanceWhisperHistory")
-    local title=font(f,15,{.38,.77,1});title:SetPoint("TOP",0,-10);title:SetText(L["密语记录"])
+    f:Hide();table.insert(UISpecialFrames,"KzzEUIEnhanceWhisperHistory")
+    local title=font(f,16);title:SetPoint("TOP",0,-10);title:SetText(L["密语记录"])
+    A.StylePopup(f,title)
     local drag=CreateFrame("Frame",nil,f);drag:SetPoint("TOPLEFT");drag:SetPoint("TOPRIGHT");drag:SetHeight(34)
     drag:EnableMouse(true);drag:RegisterForDrag("LeftButton");drag:SetScript("OnDragStart",function() f:StartMoving() end)
     drag:SetScript("OnDragStop",function()
@@ -325,13 +315,15 @@ function W:CreateWindow()
     local close=button(f,"×",24,function() f:Hide() end)
     close:SetHeight(24);close:SetPoint("TOPRIGHT",-6,-5);close:SetFrameLevel(drag:GetFrameLevel()+2)
     self.view={rows={}};local view=self.view;view.settings=settings;view.mainButtons={settings,close}
-    local list=scrollFrame(f);list:SetPoint("TOPLEFT",6,-39);list:SetSize(210,282);view.listScroll=list
+    local list=CreateFrame("ScrollFrame",nil,f);list:SetPoint("TOPLEFT",6,-39);list:SetSize(226,282);view.listScroll=list
     local content=CreateFrame("Frame",nil,list);content:SetSize(210,1);list:SetScrollChild(content);view.listContent=content
+    view.updateThumb,view.scrollTo=E.AttachSmoothScrollbar(list,{child=content,panelWheel=true,step=48})
     list:HookScript("OnVerticalScroll",function() W:RefreshList() end)
-    local body=CreateFrame("Frame",nil,f,"BackdropTemplate");self.detail=body
+    local body=CreateFrame("Frame",nil,f);self.detail=body
     body:SetSize(460,350);body:SetPoint("TOPLEFT",f,"TOPRIGHT",2,0);body:SetClampedToScreen(true)
-    body:SetFrameLevel(f:GetFrameLevel()+5);body:EnableMouse(true);panel(body,.026,.029,.04,.92);body:Hide();hoverSurface(body)
+    body:SetFrameLevel(f:GetFrameLevel()+5);body:EnableMouse(true);body:Hide();hoverSurface(body)
     view.title=font(body,15);view.title:SetPoint("TOPLEFT",10,-9);view.title:SetWidth(430);view.title:SetWordWrap(false)
+    A.StylePopup(body,view.title)
     view.meta=font(body,11,{.58,.65,.72});view.meta:SetPoint("TOPLEFT",10,-30);view.meta:SetWidth(430)
     local messages=CreateFrame("ScrollingMessageFrame",nil,body);view.messages=messages
     messages:SetPoint("TOPLEFT",10,-50);messages:SetSize(408,260);messages:SetFont(GameFontNormal:GetFont(),14,"OUTLINE")
