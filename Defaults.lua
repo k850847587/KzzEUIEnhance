@@ -19,6 +19,10 @@ local preset={
             [10]="TRADE",
             [11]="LFG",
             [12]="MACRO",
+            [13]="SHOUT",
+            [14]="WHISPER_HISTORY",
+            [15]="HUZHULAYER",
+            [16]="TOOLBOX",
         },
     },
     ["cvars"]={

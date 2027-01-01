@@ -19,8 +19,7 @@ local public = {
     {key="TRADE",label=L["交"],name=L["交易"],color={.78,.61,.43}},
     {key="LFG",label=L["寻"],name=L["寻找组队"],color={0,1,0}},
 }
-local defaultOrder={"SAY","YELL","PARTY","RAID","INSTANCE_CHAT","GUILD","WORLD",
-    "BATTLEGROUND","GENERAL","TRADE","LFG","MACRO","HUZHULAYER","WHISPER_HISTORY","SHOUT","TOOLBOX"}
+local defaultOrder=K.defaults.chat.quickOrder
 local actions={
     WHISPER_HISTORY={key="WHISPER_HISTORY",label=L["密语"],name=L["密语记录"],action=true},
     SHOUT={key="SHOUT",label=L["喊话"],name=L["自动喊话"],action=true},
