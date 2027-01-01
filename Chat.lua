@@ -423,6 +423,21 @@ function C:RefreshBar()
     local spacing=K.Clamp(config.barSpacing,-8,15)
     local size=K.Clamp(config.barFontSize,12,30)
     local path=STANDARD_TEXT_FONT or GameFontNormal:GetFont()
+    -- Match the gap between single-character channels, regardless of label length.
+    if not self.widthProbe then
+        self.widthProbe=self.bar:CreateFontString(nil,"OVERLAY","GameFontNormal")
+        self.widthProbe:SetText(L["说"])
+        self.widthProbe:Hide()
+    end
+    self.widthProbe:SetFont(path,size,"OUTLINE")
+    local padding=width-self.widthProbe:GetStringWidth()
+    local function append(button)
+        local buttonWidth=math.max(1,button.text:GetStringWidth()+padding)
+        button:SetSize(buttonWidth,math.max(18,size+2))
+        button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
+        button:Show()
+        nextX=nextX+buttonWidth+spacing
+    end
     for _,entry in ipairs(self:QuickEntries()) do
         if config.quickChannels[entry.key]~=false then
             shown=shown+1
@@ -441,14 +456,7 @@ function C:RefreshBar()
             button.channel=entry
             button.text:SetFont(path,size,"OUTLINE")
             button.text:SetText(entry.label)
-            local buttonWidth=width
-            if entry.layer then
-                showLayer=true
-                buttonWidth=math.max(width,button.text:GetStringWidth()+6)
-            end
-            button:SetSize(buttonWidth,math.max(18,size+2))
-            button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
-            nextX=nextX+buttonWidth+spacing
+            if entry.layer then showLayer=true end
             local color=entry.color
             if entry.macro then
                 local _,class=UnitClass("player")
@@ -457,15 +465,10 @@ function C:RefreshBar()
             end
             button.text:SetTextColor(unpack(color or {.45,.8,1}))
             button:SetAlpha(1)
-            button:Show()
+            append(button)
         end
     end
     local reference=shown>0 and self.buttons[1].text or nil
-    local function append(button,buttonWidth)
-        button:SetSize(buttonWidth,math.max(18,size+2))
-        button:ClearAllPoints();button:SetPoint("LEFT",self.bar,"LEFT",nextX,0)
-        button:Show();nextX=nextX+buttonWidth+spacing
-    end
     if K.Whispers then
         if not self.whisperButton then
             local b=barAction(self.bar,L["密语"],L["密语记录"],function(_,mouse)
@@ -482,19 +485,19 @@ function C:RefreshBar()
         local actualPath,actualSize,flags
         if reference then actualPath,actualSize,flags=reference:GetFont() end
         b.text:SetFont(actualPath or path,actualSize or size,flags or "OUTLINE")
-        append(b,math.max(width,b.text:GetStringWidth()+6))
+        append(b)
         K.Whispers:UpdateButton()
     end
     if K.Shout and K.Shout.CreateButton then
         local b=K.Shout:CreateButton(self.bar)
         K.Shout:ApplyButtonFont(reference,path,size)
-        append(b,math.max(width*2,b.text:GetStringWidth()+6))
+        append(b)
     end
     if not self.toolboxButton then
         self.toolboxButton=barAction(self.bar,"K",L["KZZ 工具箱"],openToolbox,true)
     end
     self.toolboxButton.text:SetFont(path,size,"THICKOUTLINE")
-    append(self.toolboxButton,width)
+    append(self.toolboxButton)
     self.bar:SetSize(nextX-spacing+6,math.max(24,size+8))
     self.bar:Show()
     self:SyncLayerFloat(showLayer)
